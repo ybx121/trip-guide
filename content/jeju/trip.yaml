@@ -1,0 +1,27 @@
+id: jeju
+name: "济州岛"                     # display name, e.g. 济州岛
+title: "济州岛"                    # subtitle on the cover/home card, e.g. 济州岛 · 春日五天
+plannedMonth: "2026-12"
+cover: ./images/cover.jpg
+coverCredit:
+  title: "Seongsan Ilchulbong from the air"
+  author: "Korea.net / Korean Culture and Information Service"
+  source: https://commons.wikimedia.org/wiki/File:Seongsan_Ilchulbong_from_the_air.jpg
+  license: "CC BY-SA 2.0"
+  licenseUrl: https://creativecommons.org/licenses/by-sa/2.0/
+timezone: Asia/Seoul             # e.g. Asia/Seoul
+locale: ko                 # ko | ja | es | en → lang attr + local-name font
+maps: naver                     # naver | kakao | google | apple
+currency: KRW             # local currency for logging (e.g. KRW)
+homeCurrency: CNY                  # all totals converted to this
+fx: { KRW_CNY: 0 }        # default rate; editable on device
+theme:
+  accent: "#F28C28"
+  accent2: "#1B998B"
+fonts:
+  body: sans                       # sans | song | kai (user setting overrides)
+  heading: kai
+ledger:
+  split: false                     # default for AA split; toggle on device anytime
+pdf:
+  paper: A4

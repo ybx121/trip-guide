@@ -1,0 +1,13 @@
+id: korea
+name: 韩国
+cover: ./images/cover.jpg
+coverCredit:
+  title: "Gyeongbokgung - Gwanghwamun Gate"
+  author: "Yuliya Boda"
+  source: https://commons.wikimedia.org/wiki/File:Gyeongbokgung_-_Gwanghwamun_Gate.jpg
+  license: "CC BY-SA 4.0"
+  licenseUrl: https://creativecommons.org/licenses/by-sa/4.0/
+locale: ko
+timezone: Asia/Seoul
+maps: naver
+currency: KRW

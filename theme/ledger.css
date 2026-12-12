@@ -1,0 +1,87 @@
+.ledger-paper { margin-block-end: 72px; }
+.ledger-paper h1 { margin-block-end: 16px; }
+.ledger-paper h2, .ledger-paper h3 { margin: 22px 0 8px; }
+.ledger-nav { display: flex; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid var(--line); margin-block-end: 20px; }
+.ledger-nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--muted); }
+.ledger-nav a[aria-current] { color: var(--ink-text); box-shadow: inset 0 -3px var(--accent); font-weight: 700; }
+.ledger-quick { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 20; box-shadow: 0 4px 16px #1f232826; }
+.ledger-quick[hidden], .ledger-field[hidden] { display: none; }
+.ledger-primary, .ledger-quick { background: var(--ink-text); color: white; border-color: var(--ink-text); }
+.ledger-primary:disabled { opacity: .45; }
+.ledger-muted, .ledger-feedback, .expense-equivalent { font-size: .92rem; color: var(--muted); }
+.ledger-feedback:empty, .expense-equivalent:empty { display: none; }
+.ledger-totals { margin: 4px 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
+.ledger-totals div { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--surface); }
+.ledger-totals dt { color: var(--muted); font-size: .86em; }
+.ledger-totals dd { margin: 3px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.ledger-table { width: 100%; border-collapse: collapse; font-size: .94em; }
+.ledger-table th, .ledger-table td { padding: 8px; text-align: start; border-bottom: 1px solid var(--line); }
+.ledger-table td { font-variant-numeric: tabular-nums; }
+.ledger-table thead, .ledger-today { background: color-mix(in srgb, var(--paper) 90%, var(--accent)); }
+.ledger-today { padding: 8px 12px; border-radius: 8px; }
+.ledger-category { display: grid; gap: 2px; border-inline-start: 4px solid var(--category); padding-inline-start: 8px; }
+.ledger-meter { display: block; width: 100%; min-width: 36px; height: 9px; }
+.ledger-meter::-webkit-meter-optimum-value { background: var(--category); }
+.ledger-meter::-moz-meter-bar { background: var(--category); }
+.ledger-row, .ledger-filters, .ledger-entry-actions, .ledger-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ledger-row > :first-child { margin-inline-end: auto; overflow-wrap: anywhere; }
+.ledger-row { padding-block: 5px; }
+.ledger-field { display: grid; gap: 4px; font-size: .9em; min-width: 0; }
+.ledger-field :is(input, select), .ledger-dialog textarea {
+  color: var(--ink-text); background: var(--surface); font: inherit; min-height: 44px; min-width: 0;
+  max-width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+}
+.ledger-dialog textarea { width: 100%; }
+.ledger-toggle { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+.ledger-toggle input { accent-color: var(--accent-2); }
+.ledger-settings > .ledger-row, .ledger-prepaid > .ledger-row, .ledger-entry { border-bottom: 1px solid var(--line); }
+.ledger-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding-block: 6px; }
+.ledger-entry-label { min-width: 0; }
+.ledger-entry-label small { color: var(--muted); }
+.ledger-entry-label a { display: inline-block; font-size: .85em; margin-inline-start: 8px; }
+.ledger-entry .ledger-amount { font-size: .9em; }
+.ledger-member { display: inline-flex; align-items: center; gap: 5px; }
+.ledger-member::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--member-color); flex: 0 0 auto; }
+.ledger-dialog { width: min(680px, calc(100vw - 20px)); max-height: 92dvh; max-width: none; overflow-y: auto; }
+.ledger-form, .ledger-dialog-body { padding-block-start: 8px; }
+.ledger-form h2, .ledger-dialog-body h2 { padding-inline-end: 40px; margin: 0 0 12px; }
+.ledger-form > .ledger-field { margin-block: 10px; }
+.expense-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: end; margin: 8px 0; }
+.expense-top p { margin: 0; }
+.expense-amount { overflow-wrap: anywhere; font-size: clamp(1.25rem, 5vw, 2rem); font-weight: 750; font-variant-numeric: tabular-nums; }
+.expense-grid { display: grid; grid-template-columns: minmax(118px, .77fr) minmax(0, 1fr); gap: 14px; }
+.expense-keypad { align-self: start; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.expense-key, .ledger-chip {
+  min-height: 44px; min-width: 0; padding: 2px 6px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink-text); border-radius: 8px; font: inherit;
+}
+.expense-key { font-size: 1.1rem; }
+.ledger-chip { font-size: .88rem; }
+.ledger-chip:is([aria-pressed=true], :has(input:checked)) { border-color: var(--accent-2); background: color-mix(in srgb, white 86%, var(--accent-2)); }
+.expense-attributes { display: grid; gap: 8px; }
+.expense-attributes fieldset, .expense-aa { margin: 0; padding: 0; border: 0; min-width: 0; }
+.ledger-chips { gap: 4px; }
+.ledger-chips legend, .expense-aa legend { color: var(--muted); font-size: .9em; margin-bottom: 4px; }
+.expense-aa { border-block-start: 1px solid var(--line); margin-block: 10px; }
+.expense-save {
+  position: sticky; bottom: -18px; z-index: 1; display: flex; justify-content: end; align-items: center;
+  gap: 8px; padding: 8px 0; background: var(--paper);
+}
+.expense-save .ledger-feedback { margin: 0 auto 0 0; }
+.expense-aa > .action { margin: 4px 6px 0 0; }
+.expense-participant-label { margin: 6px 0 2px; font-size: .9em; }
+.ledger-entry-open { display: none; }
+@media (pointer: coarse) and (max-width: 600px) {
+  .overlay.expense-sheet {
+    margin: auto 0 0; width: 100%; max-height: 94dvh; border-radius: 18px 18px 0 0;
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  .expense-sheet .expense-save { bottom: calc(-1 * max(18px, env(safe-area-inset-bottom))); }
+}
+@media (pointer: coarse) and (max-width: 700px) {
+  .ledger-entry { display: block; }
+  .ledger-entry-open { display: inline-flex; }
+  .ledger-entry-actions { display: none; justify-content: end; }
+  .ledger-entry-revealed .ledger-entry-actions { display: flex; }
+  .ledger-entry { touch-action: pan-y; }
+}

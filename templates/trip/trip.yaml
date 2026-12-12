@@ -1,0 +1,21 @@
+id: {{slug}}
+name: {{name}}                     # display name, e.g. 济州岛
+title: {{name}}                    # subtitle on the cover/home card, e.g. 济州岛 · 春日五天
+dates: [{{start}}, {{end}}]
+# cover: ./images/cover.jpg          # optional
+timezone: {{timezone}}             # e.g. Asia/Seoul
+locale: {{locale}}                 # ko | ja | es | en → lang attr + local-name font
+maps: {{maps}}                     # naver | kakao | google | apple
+currency: {{currency}}             # local currency for logging (e.g. KRW)
+homeCurrency: CNY                  # all totals converted to this
+fx: { {{currency}}_CNY: 0 }        # default rate; editable on device
+theme:
+  accent: "#F28C28"
+  accent2: "#1B998B"
+fonts:
+  body: sans                       # sans | song | kai (user setting overrides)
+  heading: kai
+ledger:
+  split: false                     # default for AA split; toggle on device anytime
+pdf:
+  paper: A4

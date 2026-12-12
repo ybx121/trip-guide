@@ -1,0 +1,9 @@
+currency: {{currency}}             # default currency for items
+items: []
+  # 添加预算时，删除上方 [] 并启用所需条目。
+  # - { id: b-flight, cat: transport, label: 往返机票, amount: 0, currency: CNY, prepaid: true }
+  # - { id: b-stay,   cat: lodging,   label: 住宿 4 晚, amount: 0, prepaid: true }
+  # - { id: b-bus,    cat: transport, label: 公交 / 交通卡充值, amount: 0 }
+  # - { id: b-taxi,   cat: transport, label: 出租车, amount: 0 }
+  # - { id: b-food,   cat: food,      label: 餐饮, amount: 0 }
+  # - { id: b-d1-tix, cat: tickets,   label: 门票, amount: 0, day: day-1 }

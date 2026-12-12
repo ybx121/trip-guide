@@ -1,0 +1,12 @@
+id: uk
+name: 英国
+cover: ./images/cover.jpg
+coverCredit:
+  title: "Houses of Parliament in 2022 alt crop"
+  author: "Terry Ott"
+  source: https://commons.wikimedia.org/wiki/File:Houses_of_Parliament_in_2022_alt_crop.jpg
+  license: "CC BY 2.0"
+  licenseUrl: https://creativecommons.org/licenses/by/2.0/
+locale: en
+timezone: Europe/London
+currency: GBP

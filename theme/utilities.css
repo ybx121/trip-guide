@@ -1,0 +1,22 @@
+.fs-xs { font-size: var(--fs-xs); line-height: var(--lh-xs); }
+.fs-sm { font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.fs-md { font-size: var(--fs-md); line-height: var(--lh-md); }
+.fs-lg { font-size: var(--fs-lg); line-height: var(--lh-lg); }
+.fs-xl { font-size: var(--fs-xl); line-height: var(--lh-xl); }
+.fs-2xl { font-size: var(--fs-2xl); line-height: var(--lh-2xl); }
+.c-red { color: var(--c-red); }
+.c-blue { color: var(--c-blue); }
+.c-green { color: var(--c-green); }
+.c-orange { color: var(--c-orange); }
+.c-purple { color: var(--c-purple); }
+.hl-yellow { background: var(--hl-yellow); }
+.hl-pink { background: var(--hl-pink); }
+.hl-green { background: var(--hl-green); }
+.hl-blue { background: var(--hl-blue); }
+.f-sans { font-family: var(--font-sans); }
+.f-song { font-family: var(--font-song); }
+.f-kai, .f-hand { font-family: var(--font-kai); }
+.bold { font-weight: 700; }
+.underline-wavy { text-decoration: underline wavy; text-underline-offset: 0.22em; }
+.center { text-align: center; }
+.wide { display: block; width: 100%; }

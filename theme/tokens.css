@@ -1,0 +1,98 @@
+@font-face {
+  font-family: "Trip Guide Song";
+  src: url("/fonts/song-regular.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Trip Guide Song";
+  src: url("/fonts/song-bold.woff2") format("woff2");
+  font-weight: 600 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LXGW WenKai";
+  src: url("/fonts/kai-regular.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "LXGW WenKai";
+  src: url("/fonts/kai-bold.woff2") format("woff2");
+  font-weight: 600 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --paper: #fbf8f3;
+  --surface: #fff;
+  --ink-text: #1f2328;
+  --muted: #6b7280;
+  --line: #e7e2da;
+  --accent: #f28c28;
+  --accent-2: #1b998b;
+  --paper-width: 800px;
+  --paper-gutter: 48px;
+  --header-height: 60px;
+  --tab-height: 52px;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
+  --font-song: "Trip Guide Song", "Noto Serif SC", "Songti SC", serif;
+  --font-kai: "LXGW WenKai", "Kaiti SC", serif;
+  --font-body: var(--font-sans);
+  --font-heading: var(--font-kai);
+  --fs-xs: 14px;
+  --lh-xs: 22px;
+  --fs-sm: 16px;
+  --lh-sm: 26px;
+  --fs-md: 18px;
+  --lh-md: 32px;
+  --fs-lg: 21px;
+  --lh-lg: 34px;
+  --fs-xl: 27px;
+  --lh-xl: 38px;
+  --fs-2xl: 36px;
+  --lh-2xl: 46px;
+  --c-red: #9c2837;
+  --c-blue: #24578a;
+  --c-green: #246745;
+  --c-orange: #9b4818;
+  --c-purple: #633879;
+  --hl-yellow: #f9edb0;
+  --hl-pink: #f7dce5;
+  --hl-green: #d8efda;
+  --hl-blue: #dceaf9;
+  --cat-transport: #355c92;
+  --cat-lodging: #73558c;
+  --cat-food: #a64b31;
+  --cat-tickets: #207669;
+  --cat-shopping: #936b20;
+  --cat-other: #676770;
+}
+:root[data-font-body="song"] { --font-body: var(--font-song); }
+:root[data-font-body="kai"] { --font-body: var(--font-kai); }
+:root[data-font-heading="sans"] { --font-heading: var(--font-sans); }
+:root[data-font-heading="song"] { --font-heading: var(--font-song); }
+:root[data-font-heading="body"] { --font-heading: var(--font-body); }
+
+:root {
+  --ink-pen-black: #22262a;
+  --ink-pen-red: #b2263f;
+  --ink-pen-blue: #2259a6;
+  --ink-pen-green: #176346;
+  --ink-pen-purple: #714299;
+  --ink-marker-yellow: #edbe28;
+  --ink-marker-pink: #ee679b;
+  --ink-marker-green: #70bc56;
+}
+
+:root {
+  --member-orange: #a65324;
+  --member-teal: #227868;
+  --member-blue: #355d9c;
+  --member-purple: #775493;
+  --member-red: #9e3737;
+  --member-green: #537234;
+  --member-pink: #a44978;
+  --member-slate: #64748b;
+}

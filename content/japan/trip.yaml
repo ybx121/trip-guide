@@ -1,0 +1,12 @@
+id: japan
+name: 日本
+cover: ./images/cover.jpg
+coverCredit:
+  title: "Kawaguchiko, Part II - Kawaguchiko6805"
+  author: "lumoplank"
+  source: https://commons.wikimedia.org/wiki/File:Kawaguchiko%2C_Part_II_-_Kawaguchiko6805.jpg
+  license: "CC0 1.0"
+  licenseUrl: https://creativecommons.org/publicdomain/zero/1.0/
+locale: ja
+timezone: Asia/Tokyo
+currency: JPY

@@ -1,0 +1,45 @@
+import { defineConfig } from 'vite';
+import { imagetools } from 'vite-imagetools';
+import { VitePWA } from 'vite-plugin-pwa';
+import { tripContent } from './src/content/md-plugin';
+
+export default defineConfig(({ command, isPreview }) => {
+  const base = command === 'build' || isPreview ? '/trip-guide/' : '/';
+  return {
+    base,
+    plugins: [
+      tripContent(),
+      imagetools(),
+      VitePWA({
+        strategies: 'injectManifest',
+        srcDir: 'src/offline',
+        filename: 'sw.ts',
+        registerType: 'prompt',
+        injectRegister: false,
+        includeManifestIcons: false,
+        injectManifest: {
+          globPatterns: ['**/*.{js,css,woff2}', '{index.html,manifest.webmanifest,assets/ink-*.json}', 'icons/*.png'],
+          maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
+        },
+        manifest: {
+          id: base,
+          name: '旅行指南',
+          short_name: '旅行指南',
+          description: '阅读并离线保存旅行攻略',
+          lang: 'zh-CN',
+          scope: base,
+          start_url: base,
+          display: 'standalone',
+          background_color: '#FBF8F3',
+          theme_color: '#FBF8F3',
+          icons: [
+            { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
+        },
+      }),
+    ],
+    build: { assetsInlineLimit: 0 },
+  };
+});

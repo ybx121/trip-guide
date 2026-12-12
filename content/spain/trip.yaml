@@ -1,0 +1,12 @@
+id: spain
+name: 西班牙
+cover: ./images/cover.jpg
+coverCredit:
+  title: "Sagrada Familia 1-4-24"
+  author: "Canaan"
+  source: https://commons.wikimedia.org/wiki/File:Sagrada_Familia_1-4-24.jpg
+  license: "CC BY-SA 4.0"
+  licenseUrl: https://creativecommons.org/licenses/by-sa/4.0/
+locale: es
+timezone: Europe/Madrid
+currency: EUR
