@@ -1,5 +1,7 @@
 # Trip Guide · 旅行指南
 
+**[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)**
+
 在同一应用中阅读多份旅行攻略。济州岛包含五天的空白攻略模板，支持 Apple Pencil 手写、本机账本、AA 分账和 A4 PDF 导出。
 
 ## 本地预览
