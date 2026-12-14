@@ -122,7 +122,8 @@ flowchart LR
 ```
 trip-guide/
 ├── AGENTS.md                  # Rules for Codex (§12)
-├── DESIGN.md                  # This document
+├── design/                    # Design proposals
+│   └── DESIGN.md              # This document
 ├── README.md
 ├── docs/
 │   └── content-syntax.md      # Component cheat sheet (for you & Codex)
