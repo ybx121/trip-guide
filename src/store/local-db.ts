@@ -1,4 +1,6 @@
-const mode = import.meta.env.MODE;
+import { testSite } from '../auth/runtime';
+
+const mode = testSite ? 'test' : import.meta.env.MODE;
 export const localDatabaseName = mode === 'production' ? 'trip-guide-local' : `trip-guide-local-${mode}`;
 export const localStores = ['views', 'pending', 'progress', 'staging'] as const;
 

@@ -1,5 +1,5 @@
 import { localIdentity, takeAuthNotice } from '../auth/client';
-import { authSandbox } from '../auth/runtime';
+import { environmentLabel, mockPreview, testLogin } from '../auth/runtime';
 import type { Device } from '../auth/protocol';
 import { localTransaction, requestValue } from '../store/local-db';
 import { action, field, status } from './ledger-fields';
@@ -13,7 +13,7 @@ export function personalSyncSettings() {
   panel.append(element('h3', '', '个人同步'));
   const client = localIdentity();
   if (!client) {
-    panel.append(element('p', 'ledger-muted', authSandbox ? '请在规定的本机地址打开模拟授权预览。' : '个人同步尚未开放。'));
+    panel.append(element('p', 'ledger-muted', mockPreview ? '请在规定的本机地址打开模拟授权预览。' : '个人同步尚未开放。'));
     return panel;
   }
 
@@ -26,7 +26,9 @@ export function personalSyncSettings() {
   let working = false;
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
-  panel.append(element('p', 'ledger-muted', '测试环境 · 模拟数据'), controls, feedback);
+  panel.append(element('p', 'ledger-muted', environmentLabel));
+  if (testLogin) panel.append(element('p', 'ledger-muted', '使用真实 GitHub 身份，旅行内容仅限测试。不会上传清单或账本。'));
+  panel.append(controls, feedback);
   // Closing the home settings also releases its focus and connectivity listeners.
   queueMicrotask(() => panel.closest('dialog')?.addEventListener('close', () => lifecycle.abort(), { once: true }));
 
@@ -44,7 +46,7 @@ export function personalSyncSettings() {
     controls.replaceChildren(element('p', '', '尚未授权'));
     const pairUrl = client!.pendingPair();
     if (pairUrl) {
-      const link = anchor(pairUrl, '打开模拟授权页', 'action');
+      const link = anchor(pairUrl, testLogin ? '打开 GitHub 授权页' : '打开模拟授权页', 'action');
       link.rel = 'noopener noreferrer';
       link.target = '_blank';
       const code = element('input');
@@ -67,13 +69,14 @@ export function personalSyncSettings() {
         if (mode === 'redirect') location.assign(url);
         else showLogin();
       });
-      controls.append(field('设备名称', label), action('使用 GitHub 登录（模拟）', begin('redirect')),
-        action('使用配对码登录（模拟）', begin('pair')));
+      controls.append(field('设备名称', label), action(testLogin ? '使用 GitHub 登录' : '使用 GitHub 登录（模拟）', begin('redirect')),
+        action(testLogin ? '使用配对码登录' : '使用配对码登录（模拟）', begin('pair')));
+      if (testLogin) controls.append(element('p', 'ledger-muted', '主屏幕应用无法自动返回时，请选择配对码登录，在原窗口输入 8 位配对码。'));
     }
   }
 
   function showDevices(devices: Device[]) {
-    controls.replaceChildren(element('p', '', '此设备已授权'));
+    controls.replaceChildren(element('p', '', testLogin ? '已登录测试环境 · 内容同步尚未开放' : '此设备已授权'));
     const list = element('ul', 'personal-devices');
     for (const device of devices) {
       const row = element('li');

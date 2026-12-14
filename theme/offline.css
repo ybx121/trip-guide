@@ -93,6 +93,22 @@
   font-size: .85rem;
 }
 
+html[data-test-site] .auth-environment {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--ink-text);
+  color: var(--surface);
+  font-weight: 600;
+  line-height: 1.4rem;
+  padding: calc(.3rem + var(--top-bar-inset)) 1rem .3rem;
+}
+html[data-test-site] .sticky-bar {
+  top: calc(2rem + var(--top-bar-inset));
+  padding-top: 0;
+}
+html[data-test-site] { scroll-padding-top: 2rem; }
+
 .personal-sync-controls {
   display: grid;
   gap: .55rem;

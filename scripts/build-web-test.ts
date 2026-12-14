@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import sharp from 'sharp';
+import { build } from 'vite';
+import { validateAuthConfig } from '../src/auth/config';
+import { testConfig, testOrigin } from '../src/auth/test-site';
+import settings from '../cloudflare/web-test.json';
+
+const login = process.argv[2] === '--auth';
+const mode = login ? 'web-test-auth' : 'web-test';
+const workspace = resolve('.local-build');
+const target = join(workspace, mode);
+const config = validateAuthConfig(testConfig, testOrigin);
+assert.equal(config.appOrigin, `https://${settings.name}.ybx121.workers.dev`);
+assert.equal(resolve('cloudflare', settings.assets.directory), join(workspace, 'web-test'));
+await mkdir(workspace, { recursive: true });
+assert.equal(await realpath(workspace), workspace);
+const staging = await mkdtemp(join(workspace, 'staging-'));
+const publicDir = join(staging, 'public');
+const root = join(staging, 'assets-root');
+const outDir = join(root, 'trip-guide');
+
+const fonts = ['kai', 'song'].flatMap(font => ['-regular.woff2', '-bold.woff2', '-OFL.txt'].map(file => font + file));
+const icons = { 'icon-192.png': 192, 'icon-512.png': 512, 'maskable-512.png': 512, 'apple-touch-icon.png': 180 };
+const allowed = new Set([
+  'index.html', 'manifest.webmanifest', 'sw.js',
+  ...fonts.map(file => 'fonts/' + file), ...Object.keys(icons).map(file => 'icons/' + file),
+]);
+
+// Only project fonts and separate test installation icons go into publicDir.
+// Never copy arbitrary files from public/, dist/ or a previous test build.
+async function preparePublic() {
+  await mkdir(join(publicDir, 'fonts'), { recursive: true });
+  await mkdir(join(publicDir, 'icons'));
+  for (const font of fonts) {
+    const source = resolve('public/fonts', font);
+    assert.equal(await realpath(source), source);
+    await copyFile(source, join(publicDir, 'fonts', font));
+  }
+  const mark = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+    <rect width="512" height="512" fill="#153d45"/>
+    <circle cx="256" cy="256" r="175" fill="none" stroke="#fec369" stroke-width="22"/>
+    <path d="M149 164H363V218H287V364H225V218H149Z" fill="#fffcf5"/>
+    <path d="M340 300L388 348L340 396L292 348Z" fill="#fec369"/>
+  </svg>`);
+  for (const [file, size] of Object.entries(icons)) {
+    await sharp(mark).resize(size, size).png().toFile(join(publicDir, 'icons', file));
+  }
+}
+
+const headers = `/*
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; frame-src 'self' blob:; worker-src 'self' blob:; connect-src 'self'${login ? ' ' + config.apiOrigin : ''}
+  Cache-Control: no-cache
+/trip-guide/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+`;
+
+async function checkPackage() {
+  const paths = (await readdir(outDir, { recursive: true })).map(path => path.replaceAll('\\', '/')).sort();
+  const digest = createHash('sha256').update(headers);
+  let total = 1;
+  for (const file of paths) {
+    const path = join(outDir, file);
+    const info = await lstat(path);
+    if (info.isDirectory() && ['assets', 'icons', 'fonts'].includes(file)) continue;
+    assert(info.isFile() && info.size > 0 && info.size <= 25 * 1024 ** 2, file);
+    assert(allowed.delete(file) || /^assets\/[\w.-]+-[\w-]{8}\.(?:js|css|webp|png|jpe?g|svg|avif)$/i.test(file), file);
+    const bytes = await readFile(path);
+    digest.update(file).update('\0').update(createHash('sha256').update(bytes).digest());
+    if (/\.(?:html|js|webmanifest|css)$/.test(file)) {
+      const content = bytes.toString();
+      if (!login) assert(!/github\.com\/login\/oauth|trip-guide-auth-test|trip-guide-sync-test\./.test(content), file);
+      assert(!/GITHUB_CLIENT_SECRET|SESSION_SECRET|fixture-only|\/mock\/github\/|trip-guide-auth-mock|127\.0\.0\.1:5174|github_pat_|BEGIN [A-Z ]*PRIVATE KEY/.test(content), '检测到禁止打包的内容 ' + file);
+    }
+    total++;
+  }
+  assert.equal(allowed.size, 0, '测试站缺少文件');
+  assert(total <= 20_000);
+  const manifest = JSON.parse(await readFile(join(outDir, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(manifest.name, '旅行指南测试版');
+  for (const key of ['id', 'scope', 'start_url']) assert.equal(manifest[key], '/trip-guide/');
+  console.log(`${mode} · ${total} 个文件 · SHA-256 ${digest.digest('hex')}`);
+}
+
+try {
+  await preparePublic();
+  await build({ mode, publicDir, build: { outDir }, logLevel: 'warn' });
+  await writeFile(join(root, '_headers'), headers);
+  await checkPackage();
+  await rm(target, { recursive: true, force: true });
+  await rename(root, target);
+} finally {
+  await rm(staging, { recursive: true, force: true });
+}

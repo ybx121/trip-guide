@@ -1,3 +1,5 @@
+import { testOrigin } from './test-site';
+
 export const mockOrigin = 'http://127.0.0.1:5174';
 export const mockMode = 'auth-mock';
 export const authCallbackPath = '/v1/auth/github/callback';
@@ -23,7 +25,7 @@ export type AuthConfig = {
   owner: number;
 };
 
-export const mockConfig: AuthConfig = Object.freeze({
+export const mockConfig: AuthConfig = /* @__PURE__ */ Object.freeze({
   environment: 'mock',
   appOrigin: mockOrigin,
   appReturnUrl: mockOrigin + '/',
@@ -40,8 +42,7 @@ export function validateAuthConfig(config: AuthConfig, approvedTestOrigin?: stri
   const expectedOrigin = environment === 'mock' ? mockOrigin : environment === 'production' ? productionOrigin : approvedTestOrigin;
   if (!registration || app.origin !== config.appOrigin || app.origin !== expectedOrigin ||
       (environment !== 'mock' && app.protocol !== 'https:') ||
-      (environment === 'test' && (app.origin === productionOrigin ||
-        Object.values(registered).some(entry => entry.apiOrigin === app.origin))) ||
+      (environment === 'test' && app.origin !== testOrigin) ||
       registration.apiOrigin !== config.apiOrigin || registration.clientId !== config.clientId ||
       config.redirectUri !== registration.apiOrigin + authCallbackPath || config.owner !== ownerId ||
       config.appReturnUrl !== app.origin + (environment === 'mock' ? '/' : '/trip-guide/')) {

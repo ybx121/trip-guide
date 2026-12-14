@@ -11,7 +11,7 @@ import { sameValue, validateLedger } from './local-ledger';
 
 const jsonFile = (data: unknown, name: string) => new File([JSON.stringify(data, null, 2)], name, { type: 'application/json' });
 function assertFileTransferAllowed() {
-  if (authSandbox) throw new Error('模拟环境的旅行文件导入和导出已关闭。');
+  if (authSandbox) throw new Error('测试环境的旅行文件导入和导出已关闭。');
 }
 
 export function exportLedger(data: Ledger) {

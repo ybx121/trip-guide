@@ -1,17 +1,20 @@
 import { createStore, get, set } from 'idb-keyval';
 import { z } from 'zod';
-import { mockAuthorizePath, mockConfig, mockOrigin } from './config';
+import { githubAuthorizeUrl, mockAuthorizePath, mockConfig, mockOrigin } from './config';
+import { checkedAuthorizationUrl } from './authorization';
+import { testConfig } from './test-site';
 import {
   idPattern, loginLifetime, pairPattern, secretPattern, type Device, type Grant, type LoginMode,
 } from './protocol';
 
-import { localIdentityEnabled } from './runtime';
-const scope = 'trip-guide-auth-mock';
+import { localIdentityEnabled, testLogin } from './runtime';
+const config = testLogin ? testConfig : mockConfig;
+const scope = testLogin ? 'trip-guide-auth-test' : 'trip-guide-auth-mock';
 const storageKey = scope + '/attempt';
 const id = z.string().regex(idPattern);
 const secret = z.string().regex(secretPattern);
 const grantSchema = z.strictObject({
-  environment: z.literal(mockConfig.environment), owner: z.literal(mockConfig.owner),
+  environment: z.literal(config.environment), owner: z.literal(config.owner),
   installation: id, deviceId: id, access: secret, accessExpiresAt: z.number(),
   refresh: secret, refreshExpiresAt: z.number(),
 });
@@ -33,11 +36,12 @@ type Access = Pick<Grant, 'deviceId' | 'access' | 'accessExpiresAt'> & { version
 
 const message: Record<string, string> = {
   wrong_account: '当前 GitHub 账号没有授权。',
+  wrong_environment: '登录环境不匹配，请从原入口重新打开。',
   cancelled: '已取消授权，可以重新开始。',
   exchange_failed: '授权验证中断，请重新开始。',
   attempt_expired: '登录事务已过期，请重新开始。',
   too_many_attempts: '登录尝试过多，请稍后重试。',
-  invalid_completion: '完成凭据无效或已过期，请核对后重试。',
+  invalid_completion: '请在发起登录的窗口完成授权。若已过期，请重新开始或改用配对码登录。',
   session_inactive: '当前设备会话已失效，请重新登录。',
   auth_unavailable: '暂时无法核验会话，请联网后重试。',
 };
@@ -56,24 +60,18 @@ const challenge = async (value: string) =>
   encode(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
 
 function authorizationUrl(raw: string) {
-  const url = new URL(raw);
-  if (url.origin !== mockOrigin || url.pathname !== mockAuthorizePath || url.username || url.password || url.hash ||
-      url.searchParams.get('client_id') !== mockConfig.clientId ||
-      url.searchParams.get('redirect_uri') !== mockConfig.redirectUri ||
-      url.searchParams.get('code_challenge_method') !== 'S256' || url.searchParams.has('scope')) {
-    throw new RequestError('wrong_environment');
-  }
-  return url.href;
+  return checkedAuthorizationUrl(raw, testLogin ? githubAuthorizeUrl : mockOrigin + mockAuthorizePath, config);
 }
 
 async function request<T>(path: string, responseSchema: z.ZodType<T>, body?: object, access?: string) {
+  if (!localIdentityEnabled()) throw new RequestError('wrong_environment');
   let response: Response;
   try {
-    response = await fetch(new URL(path, mockOrigin), {
+    response = await fetch(new URL(path, config.apiOrigin), {
       method: body ? 'POST' : 'GET', credentials: 'omit', redirect: 'error', cache: 'no-store',
       referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10_000),
       headers: {
-        'X-Trip-Environment': mockConfig.environment,
+        'X-Trip-Environment': config.environment,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
         ...(access ? { Authorization: 'Bearer ' + access } : {}),
       },
@@ -167,16 +165,21 @@ function createClient() {
     }
     if (!force && memory && memory.version === vault.version && memory.deviceId === credential.deviceId &&
         memory.accessExpiresAt > Date.now() + 15_000) return memory.access;
+    if (!navigator.onLine) throw new RequestError('auth_unavailable');
+    // Retire the single-use credential under the Web Lock before sending it.
+    // A lost response or a crashed tab must not lead to a later replay.
+    const next = { installation: vault.installation, version: vault.version + 1 };
+    await set('installation', next satisfies Vault, database);
+    memory = undefined;
     try {
       const grant = await request('/v1/auth/refresh', grantSchema, {
         refresh: credential.refresh, installation: vault.installation,
       });
       if (grant.deviceId !== credential.deviceId) throw new RequestError('wrong_environment');
-      return await saveGrant(vault, grant);
-    } catch (error) {
-      memory = undefined;
-      if (error instanceof RequestError && error.code === 'session_inactive') await clear(vault);
-      throw error;
+      return await saveGrant(next, grant);
+    } catch {
+      broadcast();
+      throw new RequestError('session_inactive');
     }
   }
 
@@ -205,10 +208,12 @@ function createClient() {
       });
       const attempt = {
         id: started.attempt, installation: vault.installation, version: vault.version,
-        mode, proof, expiresAt: Date.now() + loginLifetime, authorizationUrl: authorizationUrl(started.authorizationUrl),
+        mode, proof, expiresAt: Date.now() + loginLifetime, authorizationUrl: '',
       };
-      try { sessionStorage.setItem(storageKey, JSON.stringify(attempt)); }
-      catch (error) {
+      try {
+        attempt.authorizationUrl = authorizationUrl(started.authorizationUrl);
+        sessionStorage.setItem(storageKey, JSON.stringify(attempt));
+      } catch (error) {
         await request('/v1/auth/cancel', ok, attemptBody(attempt)).catch(() => {});
         throw error;
       }
@@ -251,7 +256,7 @@ function createClient() {
     const attempts = params.getAll('attempt'), completions = params.getAll('completion'), errors = params.getAll('error');
     const [attempt] = attempts, [completion] = completions, [error] = errors;
     const started = activeAttempt();
-    if (params.getAll('environment').length !== 1 || params.get('environment') !== mockConfig.environment ||
+    if (params.size !== 3 || params.getAll('environment').length !== 1 || params.get('environment') !== config.environment ||
         attempts.length !== 1 || !idPattern.test(attempt) || (completions.length + errors.length !== 1) ||
         started?.id !== attempt || started?.mode !== 'redirect') {
       throw new RequestError('invalid_completion');

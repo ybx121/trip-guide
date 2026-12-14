@@ -17,7 +17,7 @@ export function authorizationUrl(config: AuthConfig, state: string, challenge: s
   return url;
 }
 
-// Kept in the server tree. The only running server in this phase uses the simulator.
+// Server-only. Do not forward GitHub credentials to the application client.
 export function githubProvider(input: AuthConfig, clientSecret: string, {
   request = fetch, approvedTestOrigin,
 }: { request?: typeof fetch; approvedTestOrigin?: string } = {}): GitHubProvider {

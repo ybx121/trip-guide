@@ -19,12 +19,19 @@
     "check:annotations": "tsx scripts/check-annotations.ts",
     "test:browser": "tsx scripts/test-local-browser.ts",
     "dev:auth": "npm run dev -- --mode auth-mock",
-    "test:auth:browser": "tsx scripts/test-auth-browser.ts"
+    "test:auth:browser": "tsx scripts/test-auth-browser.ts",
+    "build:web-test": "npm run fonts && tsx scripts/build-web-test.ts",
+    "build:web-test:auth": "npm run fonts && tsx scripts/build-web-test.ts --auth",
+    "test:worker": "tsx scripts/test-worker.ts",
+    "test:web-test": "tsx scripts/test-web-test.ts",
+    "test:phase2": "npm run check && npm test && npm run build && npm run build:web-test && npm run build:web-test:auth && npm run test:worker && npm run test:web-test"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261208.1",
     "@types/markdown-it": "^14.2.0",
     "@types/markdown-it-container": "^4.0.1",
     "@types/node": "^22.20.8",
+    "esbuild": "0.28.2",
     "fake-indexeddb": "^6.2.9",
     "gray-matter": "^4.0.3",
     "markdown-it": "^15.0.3",
@@ -32,6 +39,7 @@
     "markdown-it-bracketed-spans": "^1.0.3",
     "markdown-it-container": "^4.0.0",
     "markdown-it-task-lists": "^2.1.1",
+    "miniflare": "5.20261208.1",
     "parse5": "^7.3.0",
     "playwright": "^1.66.0",
     "sharp": "^0.35.6",

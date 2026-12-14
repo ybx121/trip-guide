@@ -1,0 +1,17 @@
+{
+  "name": "trip-guide-sync-test",
+  "main": "../server/worker.ts",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "APP_ENV": "test",
+    "APP_ORIGIN": "https://trip-guide-web-test.ybx121.workers.dev",
+    "APP_RETURN_URL": "https://trip-guide-web-test.ybx121.workers.dev/trip-guide/",
+    "GITHUB_CLIENT_ID": "Ov23liJ8yRbTCiWHii0w",
+    "GITHUB_REDIRECT_URI": "https://trip-guide-sync-test.ybx121.workers.dev/v1/auth/github/callback",
+    "GITHUB_ALLOWED_USER_ID": "148679092",
+    "AUTH_ENABLED": "false"
+  }
+}

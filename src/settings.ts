@@ -1,4 +1,4 @@
-import { authSandbox } from './auth/runtime';
+import { identityBuild, mockPreview, testSite } from './auth/runtime';
 import type { CompiledTrip } from './content/types';
 import type { Font } from './content/schema';
 import { offlineSettings } from './ui/offline';
@@ -7,7 +7,7 @@ export const fontLabels = { sans: '系统黑体', song: '思源宋体', kai: '�
 type Heading = Font | 'body';
 type Preferences = { body?: Font; heading?: Heading };
 const settingsKey = 'trip-guide/fonts';
-const preferenceKey = (key: string) => authSandbox ? 'auth-mock/' + key : key;
+const preferenceKey = (key: string) => testSite ? 'auth-test/' + key : mockPreview ? 'auth-mock/' + key : key;
 
 export function getPreference(key: string) {
   try { return localStorage.getItem(preferenceKey(key)); } catch { return null; }
@@ -79,10 +79,10 @@ export function settingsPanel(trip?: CompiledTrip) {
   identityTitle.textContent = '个人同步';
   const identityNote = document.createElement('p');
   identityNote.className = 'ledger-muted';
-  identityNote.textContent = '个人同步尚未开放。';
+  identityNote.textContent = testSite ? '测试环境 · 仅用合成资料。登录和内容同步尚未开放。' : '个人同步尚未开放。';
   identity.append(identityTitle, identityNote);
   panel.append(body, heading, sample, identity, offlineSettings());
-  if (import.meta.env.DEV && authSandbox) {
+  if (identityBuild) {
     void import('./ui/personal-sync').then(({ personalSyncSettings }) => {
       if (identity.isConnected) identity.replaceWith(personalSyncSettings());
     });

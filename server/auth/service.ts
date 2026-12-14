@@ -1,14 +1,11 @@
-import { randomInt, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import { validateAuthConfig, type AuthConfig } from '../../src/auth/config';
 import {
   accessLifetime, completionLifetime, loginLifetime, pairPattern, refreshLifetime,
   type CompleteLogin, type Device, type Grant, type StartLogin,
 } from '../../src/auth/protocol';
 import { authorizationUrl, digest, random, type GitHubProvider } from './github';
-
-export class AuthError extends Error {
-  constructor(readonly code: string, readonly status = 400) { super(code); }
-}
+import { AuthError, verifyOwner } from './policy';
 
 type Attempt = StartLogin & {
   id: string; stateHash: string; verifier: string; expiresAt: number;
@@ -86,11 +83,8 @@ export function createAuthService(input: AuthConfig, provider: GitHubProvider, {
     const verifier = attempt.verifier;
     attempt.verifier = '';
     try {
-      if (!code) throw new AuthError('cancelled');
-      const owner = await provider.identity(code, verifier);
+      const completion = await verifyOwner(provider, config.owner, verifier, attempt.mode, code);
       assert(attempts.get(attempt.id) === attempt && attempt.expiresAt > now(), 'attempt_expired');
-      assert(owner === config.owner, 'wrong_account', 403);
-      const completion = attempt.mode === 'pair' ? String(randomInt(100_000_000)).padStart(8, '0') : random();
       attempt.stage = 'approved';
       attempt.expiresAt = now() + completionLifetime;
       attempt.completionHash = digest(completion);

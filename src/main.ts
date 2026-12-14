@@ -1,5 +1,5 @@
 import trips from 'virtual:trip-guide';
-import { authSandbox, takeIdentityReturn } from './auth/runtime';
+import { authSandbox, environmentLabel, identityBuild, takeIdentityReturn, testLocationValid, testSite } from './auth/runtime';
 import { parseRoute } from './router';
 import { applyFonts, settingsPanel } from './settings';
 import { renderHome } from './views/home';
@@ -27,8 +27,14 @@ const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('应用容器缺失');
 const root = app;
 const authReturn = takeIdentityReturn();
-const environmentNotice = authSandbox ? element('p', 'auth-environment', '测试环境 · 模拟数据') : undefined;
+// Never install a test service worker, scan data or open a vault on another host.
+if (testSite && !testLocationValid()) {
+  root.textContent = '测试站地址不匹配。请从指定测试入口打开旅行指南。';
+  throw new Error('测试站地址不匹配');
+}
+const environmentNotice = authSandbox ? element('p', 'auth-environment', environmentLabel) : undefined;
 if (environmentNotice) root.before(environmentNotice);
+if (testSite) document.documentElement.dataset.testSite = 'true';
 const openHomeSettings = () => showDialog(settingsPanel());
 document.documentElement.toggleAttribute('data-apple-standalone', appleStandalone());
 const positions = new Map<string, number>();
@@ -82,6 +88,7 @@ function render() {
     document.title = label ? `${trip.meta.name} · ${label}` : trip.meta.name;
     currentKey = `${trip.meta.id}/${route.settings ? '?v=settings' : route.ledger ? 'ledger/' + route.ledger : section?.meta.id ?? ''}`;
   }
+  if (testSite) document.title = '测试版 · ' + document.title;
   frame = requestAnimationFrame(() => {
     const active = root.querySelector<HTMLElement>('[role=tab][aria-selected=true]');
     const bar = active?.parentElement;
@@ -128,7 +135,7 @@ root.addEventListener('contextmenu', event => {
 
 window.addEventListener('hashchange', render);
 render();
-if (import.meta.env.DEV && authSandbox && authReturn) {
+if (identityBuild && authReturn) {
   void import('./auth/client').then(async ({ handleIdentityReturn }) => {
     if (await handleIdentityReturn(authReturn) && !parseRoute(location.hash).trip) openHomeSettings();
   });

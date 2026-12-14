@@ -4,3 +4,7 @@ dist/
 .font-cache/
 public/fonts/
 *.local
+.local-build/
+.wrangler/
+.dev.vars*
+.env*

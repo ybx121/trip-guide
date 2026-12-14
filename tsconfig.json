@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "scripts", "theme/*.ts", "*.config.ts", "tests"]
+  "include": ["src", "server", "scripts", "theme/*.ts", "*.config.ts", "tests"]
 }

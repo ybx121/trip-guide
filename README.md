@@ -2,7 +2,7 @@
 
 **[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)**
 
-在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。当前工作区为 v0.6.0 本地身份验证开发版。 [本地开发记录](docs/releases/v0.6.0-auth-local.md)
+在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。当前工作区已完成 [v0.6.0 第二阶段本地身份验证开发](docs/releases/v0.6.0-auth-phase-2-local.md)。
 
 [跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果、[Cloudflare Workers Static Assets 测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)和[历次设计版本](design/trip-guide-sync-design-v0.3.0.md#record)。自动同步尚未开放。
 
@@ -22,6 +22,12 @@ npm run dev -- --host
 运行 `npm run dev:auth`，打开 [本机模拟预览](http://127.0.0.1:5174/)，进入「首页 → 设置 → 个人同步」。可模拟本人授权、其他账号、取消和配对码登录，也可用独立浏览器配置创建第二台合成设备，验证撤销授权。
 
 模拟预览使用隔离的浏览器存储及进程内会话，适合用合成资料测试。普通预览沿用 v0.5.0 的本机账本、清单和队列。结束模拟服务后可运行 `npm run test:auth:browser`，由测试临时启动回环预览并用 Chromium 和 WebKit 验证授权流程。
+
+## 独立测试站与 Worker 本地验证
+
+使用 Node.js 22.19 或更新版本及 Playwright Chromium、WebKit。运行 `npm run test:phase2` 可检查正式构建、两种测试构建、Workers 入口和 D1 本地持久化。测试只用合成资料和本地 GitHub 替身，无需云端凭据。
+
+`npm run build:web-test` 生成关闭登录的静态测试包。`npm run build:web-test:auth` 单独生成身份联调候选包。两个包都要求固定测试来源，均未部署。手动演示继续使用上方回环预览。详见[构建和复测记录](docs/releases/v0.6.0-auth-phase-2-local.md#verification)。
 
 ## 本机资料升级
 
@@ -70,7 +76,7 @@ npm run preview
 
 ## 版本记录
 
-- [v0.6.0 · 本地身份验证](docs/releases/v0.6.0-auth-local.md)
+- v0.6.0 · [第二阶段测试站和持久化认证](docs/releases/v0.6.0-auth-phase-2-local.md) · [第一阶段本地身份验证](docs/releases/v0.6.0-auth-local.md)
 - [v0.5.0 · 本地存储升级](docs/releases/v0.5.0-local.md)
 - [v0.4.0 · P3 账本、AA 分账与 PDF](docs/releases/v0.4.0-p3.md)
 - [v0.3.0 · P2 离线与部署](docs/releases/v0.3.0-p2.md)

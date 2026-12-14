@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import { localWorker } from './support/local-worker';
+import { testConfig as cfg } from '../src/auth/test-site';
+import { digest, random } from '../server/auth/github';
+import type { Grant, StartedLogin } from '../src/auth/protocol';
+
+const api = await localWorker();
+const headers = { Origin: cfg.appOrigin, 'Content-Type': 'application/json', 'X-Trip-Environment': 'test' };
+const post = (path: string, body: object, extra = {}) =>
+  api.fetch(cfg.apiOrigin + '/v1/' + path, 'POST', { ...headers, ...extra }, JSON.stringify(body));
+const device = (grant: Grant) => api.fetch(cfg.apiOrigin + '/v1/devices', 'GET',
+  { ...headers, Authorization: 'Bearer ' + grant.access });
+const renew = (grant: Grant) => post('auth/refresh', { installation: grant.installation, refresh: grant.refresh });
+const create = (installation = random(16), pair = false) => {
+  const proof = random();
+  return { proof, body: { installation, label: '本地合成设备', mode: pair ? 'pair' : 'redirect', challenge: digest(proof) } };
+};
+async function begin(installation?: string, pair = false) {
+  const { proof, body } = create(installation, pair);
+  const result = await post('auth/start', body);
+  assert.equal(result.status, 200);
+  const { attempt, authorizationUrl } = await result.json() as StartedLogin;
+  return { authorizationUrl, payload: { proof, attempt, installation: body.installation } };
+}
+async function approve(start: Awaited<ReturnType<typeof begin>>) {
+  const result = await api.fetch(api.authorize(start.authorizationUrl));
+  assert.equal(result.status, 303);
+  const redirect = new URL(result.headers.get('location')!);
+  assert.equal(redirect.origin + redirect.pathname, cfg.appReturnUrl);
+  assert.equal(redirect.search, '');
+  const fields = new URLSearchParams(redirect.hash.split('?')[1]);
+  assert.equal(fields.get('environment'), 'test');
+  assert.equal(fields.get('error'), null);
+  return { ...start.payload, completion: fields.get('completion')! };
+}
+async function enroll(installation?: string) {
+  const response = await post('auth/finish', await approve(await begin(installation)));
+  assert.equal(response.status, 200);
+  return await response.json() as Grant;
+}
+try {
+  assert.equal((await api.fetch(cfg.apiOrigin + '/health')).status, 200);
+  assert.equal((await api.fetch(cfg.apiOrigin + '/v1/heads')).status, 404);
+  assert.equal((await post('auth/start', create().body)).status, 503);
+  await api.migrate();
+  const startUrl = cfg.apiOrigin + '/v1/auth/start';
+  for (const override of [{ AUTH_ENABLED: 'false' }, { APP_ORIGIN: 'https://ybx121.github.io' },
+    { GITHUB_CLIENT_SECRET: '' }, { SESSION_SECRET: '' }, { GITHUB_ALLOWED_USER_ID: '1' }] as Record<string, string>[]) {
+    await api.restart(override);
+    assert.equal((await post('auth/start', create().body)).status, 503);
+  }
+  await api.restart();
+  const preflight = (origin: string, allowed = 'content-type,x-trip-environment,authorization') =>
+    api.fetch(startUrl, 'OPTIONS', { Origin: origin, 'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': allowed });
+  const permitted = await preflight(cfg.appOrigin);
+  assert.equal(permitted.status, 204);
+  assert.equal(permitted.headers.get('access-control-allow-origin'), cfg.appOrigin);
+  assert.equal(permitted.headers.get('vary'), 'Origin');
+  assert.equal((await preflight(cfg.appOrigin, 'x-unapproved')).status, 403);
+  for (const origin of ['null', 'http://127.0.0.1:5174', 'https://ybx121.github.io', cfg.appOrigin + '.invalid']) {
+    const result = await preflight(origin);
+    assert.equal(result.status, 403);
+    assert(!result.headers.has('Access-Control-Allow-Origin'));
+    assert.equal((await post('auth/start', create().body, { Origin: origin })).status, 403);
+  }
+  assert.equal((await post('auth/start', create().body, { 'X-Trip-Environment': 'production' })).status, 403);
+  assert.equal((await post('auth/start', { ...create().body, label: '测'.repeat(2000) })).status, 413);
+  console.log('测试后端默认关闭、缺失配置、绑定检查、跨域预检和来源拒绝通过。');
+
+  const start = await begin();
+  const db = await api.database();
+  const attempt = await db.prepare('SELECT * FROM login_attempts WHERE id = ?').bind(start.payload.attempt).first();
+  assert(attempt && String(attempt.verifier).length > 43);
+  assert(!JSON.stringify(attempt).includes(start.payload.proof));
+  assert(!JSON.stringify(attempt).includes(new URL(start.authorizationUrl).searchParams.get('state')!));
+  await api.restart();
+  const callback = api.authorize(start.authorizationUrl);
+  const responses = await Promise.all([api.fetch(callback), api.fetch(callback)]);
+  assert.deepEqual(responses.map(r => r.status).sort(), [303, 400]);
+  assert.equal(api.exchanges(), 1);
+  const target = new URL(responses.find(r => r.status === 303)!.headers.get('location')!);
+  const completion = new URLSearchParams(target.hash.split('?')[1]).get('completion')!;
+  const payload = { ...start.payload, completion };
+  await api.restart();
+  assert.equal((await post('auth/finish', { ...payload, proof: random() })).status, 401);
+  const finishes = await Promise.all([post('auth/finish', payload), post('auth/finish', payload)]);
+  assert.deepEqual(finishes.map(r => r.status).sort(), [200, 401]);
+  const session = await finishes.find(r => r.status === 200)!.json() as Grant;
+  assert.equal(session.owner, cfg.owner);
+  assert.equal(session.environment, 'test');
+  await api.restart();
+  assert.equal((await device(session)).status, 200);
+  const rotations = await Promise.all([renew(session), renew(session)]);
+  assert.deepEqual(rotations.map(r => r.status).sort(), [200, 401]);
+  const rotated = await rotations.find(r => r.status === 200)!.json() as Grant;
+  assert.equal((await device(rotated)).status, 401);
+  assert.equal((await renew(rotated)).status, 401);
+  console.log('持久化授权、并发回调、单次签发、续期轮换和重放撤销通过。');
+
+  const pair = await begin(undefined, true);
+  const pairResponse = await api.fetch(api.authorize(pair.authorizationUrl));
+  const value = (await pairResponse.text()).match(/<strong>(\d{8})<\/strong>/)?.[1];
+  assert(value);
+  const wrong = { ...pair.payload, completion: value === '00000000' ? '11111111' : '00000000' };
+  for (let i = 0; i < 4; i++) assert.equal((await post('auth/finish', wrong)).status, 401);
+  await api.restart();
+  assert.equal((await post('auth/finish', wrong)).status, 401);
+  assert.equal((await post('auth/finish', { ...pair.payload, completion: value })).status, 401);
+  const stranger = await begin();
+  const refused = await api.fetch(api.authorize(stranger.authorizationUrl, 1));
+  assert.match(refused.headers.get('location')!, /error=wrong_account/);
+
+  const cancelled = await begin();
+  let unblock!: () => void, signal!: () => void;
+  const entered = new Promise<void>(done => { signal = done; });
+  api.onExchange(() => new Promise<void>(done => { unblock = done; signal(); }));
+  const exchange = api.fetch(api.authorize(cancelled.authorizationUrl));
+  const timeout = AbortSignal.timeout(6000);
+  await Promise.race([entered, new Promise<never>((_, reject) => timeout.addEventListener('abort',
+    () => reject(new Error('未进入模拟授权码交换')), { once: true }))]);
+  try { assert.equal((await post('auth/cancel', cancelled.payload)).status, 200); }
+  finally { unblock(); api.onExchange(); }
+  assert.match((await exchange).headers.get('location')!, /error=attempt_expired/);
+  console.log('跨重启错误次数、其他账号拒绝、交换中取消通过。');
+
+  const a = await enroll(session.installation), b = await enroll();
+  assert.equal(a.deviceId, session.deviceId);
+  assert.equal((await renew(session)).status, 401);
+  assert.equal((await device(a)).status, 200);
+  const revoke = (id: string, token = a.access) => post('devices/' + id + '/revoke', {}, { Authorization: 'Bearer ' + token });
+  assert.equal((await revoke(a.deviceId)).status, 409);
+  assert.equal((await revoke(b.deviceId, random())).status, 401);
+  assert.equal((await device(b)).status, 200);
+  assert.equal((await revoke(b.deviceId)).status, 200);
+  await api.restart();
+  assert.equal((await device(b)).status, 401);
+  assert.equal((await renew(b)).status, 401);
+  const rows = JSON.stringify((await (await api.database()).prepare('SELECT * FROM auth_sessions').all()).results);
+  for (const token of [a.refresh, a.access, b.refresh, b.access]) assert(!rows.includes(token));
+  assert.equal((await post('auth/logout', { refresh: a.refresh, installation: a.installation })).status, 200);
+  assert.equal((await device(a)).status, 401);
+  const storage = await api.database();
+  const expired = await begin();
+  await storage.prepare('UPDATE login_attempts SET expires = 1 WHERE id = ?').bind(expired.payload.attempt).run();
+  const count = api.exchanges();
+  assert.equal((await api.fetch(api.authorize(expired.authorizationUrl))).status, 400);
+  const damaged = await begin();
+  await storage.prepare("UPDATE login_attempts SET verifier = 'broken' WHERE id = ?").bind(damaged.payload.attempt).run();
+  const interrupted = await api.fetch(api.authorize(damaged.authorizationUrl));
+  assert.match(interrupted.headers.get('location')!, /error=exchange_failed/);
+  assert.equal(api.exchanges(), count);
+
+  // Fail in the middle of a D1 batch. Neither a partial grant nor a consumed
+  // completion may survive a rolled-back INSERT.
+  const candidate = await approve(await begin());
+  await storage.prepare(`CREATE TRIGGER fail_access BEFORE INSERT ON auth_access
+    BEGIN SELECT RAISE(ABORT, 'local fault'); END`).run();
+  assert.equal((await post('auth/finish', candidate)).status, 503);
+  const readSession = () => storage.prepare('SELECT id FROM auth_sessions WHERE installation = ?')
+    .bind(candidate.installation).first();
+  assert.equal(await readSession(), null);
+  await storage.prepare('DROP TRIGGER fail_access').run();
+  assert.equal((await post('auth/finish', candidate)).status, 200);
+  assert(await readSession());
+  console.log('过期拒绝、损坏验证材料拒绝、D1 写入中断整体回滚和恢复通过。');
+
+  const installation = random(16);
+  for (let i = 0; i < 4; i++) await begin(installation);
+  await api.restart();
+  assert.equal((await post('auth/start', create(installation).body)).status, 429);
+  await (await api.database()).prepare("UPDATE auth_context SET environment = 'production'").run();
+  assert.equal((await post('auth/start', create().body)).status, 503);
+  console.log('旧代隔离、退出、设备撤销持久化、限流和数据库环境拒绝通过。');
+} finally {
+  await api.dispose();
+}

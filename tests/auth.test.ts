@@ -11,7 +11,7 @@ const production: AuthConfig = {
   apiOrigin: 'https://trip-guide-sync.ybx121.workers.dev', clientId: 'Ov23lifx4rjET9lYROpS', owner: ownerId,
   redirectUri: 'https://trip-guide-sync.ybx121.workers.dev' + authCallbackPath,
 };
-const testOrigin = 'https://test-web.example.invalid';
+const testOrigin = 'https://trip-guide-web-test.ybx121.workers.dev';
 const testConfig: AuthConfig = {
   environment: 'test', appOrigin: testOrigin, appReturnUrl: testOrigin + '/trip-guide/',
   apiOrigin: 'https://trip-guide-sync-test.ybx121.workers.dev', clientId: 'Ov23liJ8yRbTCiWHii0w', owner: ownerId,
@@ -53,6 +53,9 @@ describe('OAuth 环境和 GitHub 适配器', () => {
       { ...mockConfig, appOrigin: 'http://localhost:5174' },
     ]) expect(() => validateAuthConfig(invalid)).toThrow('环境配置不匹配');
     expect(() => validateAuthConfig(testConfig)).toThrow('环境配置不匹配');
+    const untrusted = 'https://test-web.example.invalid';
+    expect(() => validateAuthConfig({ ...testConfig, appOrigin: untrusted, appReturnUrl: untrusted + '/trip-guide/' },
+      untrusted)).toThrow('环境配置不匹配');
     expect(() => validateAuthConfig({ ...testConfig, appOrigin: production.appOrigin, appReturnUrl: production.appReturnUrl },
       production.appOrigin)).toThrow('环境配置不匹配');
   });
