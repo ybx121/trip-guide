@@ -1,3 +1,4 @@
+import { authSandbox } from '../auth/runtime';
 import type { Trip } from '../content/schema';
 import { idPattern } from '../content/schema';
 import { legacyChecklistLabel } from '../content/checklist';
@@ -9,7 +10,14 @@ import { changeLocalTrip, mergeLocalInput, readLocalTrip, type Checklist, type L
 import { sameValue, validateLedger } from './local-ledger';
 
 const jsonFile = (data: unknown, name: string) => new File([JSON.stringify(data, null, 2)], name, { type: 'application/json' });
-export const exportLedger = (data: Ledger) => shareFile(jsonFile(data, `${data.trip}.ledger.json`));
+function assertFileTransferAllowed() {
+  if (authSandbox) throw new Error('模拟环境的旅行文件导入和导出已关闭。');
+}
+
+export function exportLedger(data: Ledger) {
+  assertFileTransferAllowed();
+  return shareFile(jsonFile(data, `${data.trip}.ledger.json`));
+}
 
 export function makeTripBackup(view: LocalView, exportedAt = new Date().toISOString()) {
   return {
@@ -19,6 +27,7 @@ export function makeTripBackup(view: LocalView, exportedAt = new Date().toISOStr
 }
 
 export async function exportTripBackup(trip: Trip) {
+  assertFileTransferAllowed();
   return shareFile(jsonFile(makeTripBackup(await readLocalTrip(trip)), `${trip.id}.backup.json`));
 }
 
@@ -52,6 +61,7 @@ function parseReviews(input: unknown, trip: string): Review[] {
 }
 
 export async function previewTripFile(trip: Trip, file: File) {
+  assertFileTransferAllowed();
   if (file.size > 50 * 1024 * 1024) throw new Error('备份文件超过 50 MB');
   let json: unknown;
   try { json = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); }
@@ -116,5 +126,7 @@ export function ledgerCsv(data: Ledger) {
   return '\uFEFF' + [header, ...rows].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 
-export const exportCsv = (data: Ledger) => shareFile(new File([ledgerCsv(data)], `${data.trip}.ledger.csv`,
-  { type: 'text/csv;charset=utf-8' }));
+export function exportCsv(data: Ledger) {
+  assertFileTransferAllowed();
+  return shareFile(new File([ledgerCsv(data)], `${data.trip}.ledger.csv`, { type: 'text/csv;charset=utf-8' }));
+}

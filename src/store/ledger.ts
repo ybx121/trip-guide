@@ -1,4 +1,5 @@
 import { monotonicFactory } from 'ulid';
+import { authSandbox } from '../auth/runtime';
 import type { Trip } from '../content/schema';
 import {
   balances, emptyLedger, expenseHome, me, referencedMembers, suggestTransfers,
@@ -91,6 +92,7 @@ export function recordSettlement(trip: Trip, suggestion: Transfer) {
 }
 
 export async function importLedger(trip: Trip, input: unknown) {
+  if (authSandbox) throw new Error('模拟环境仅使用合成资料，旅行文件导入已关闭。');
   const ledger = validateLedger(input, trip.id);
   const result = await changeLocalTrip(trip, 'import', view => mergeLocalInput(view, emptyLedger(trip), { ledger }));
   return result.ledger;

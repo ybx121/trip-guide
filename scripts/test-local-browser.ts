@@ -12,7 +12,10 @@ ledger.entries.push({ id: 'e_browser_fixture', type: 'expense', ts, updatedAt: t
   currency: 'CNY', fx: 1, cat: 'food', method: 'cash', payer: me, participants: [me], note: '合成旧消费' });
 const passportKey = 'prep/["prep-docs-list","护照原件，出发前确认有效期"]/0';
 const chargerKey = 'prep/["prep-packing-list","充电器"]/0';
-const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
+const server = await preview({
+  build: { outDir: process.env.TRIP_GUIDE_TEST_DIST ?? 'dist' },
+  preview: { host: '127.0.0.1', port: 0 },
+});
 const { port } = server.httpServer.address() as AddressInfo;
 const site = `http://127.0.0.1:${port}${server.config.base}`;
 

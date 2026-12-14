@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { ulid } from 'ulid';
+import { authSandbox } from '../auth/runtime';
 import { checklistPrefix } from '../content/checklist';
 import type { Trip } from '../content/schema';
 import { emptyLedger, type Ledger } from '../ledger/model';
@@ -60,6 +61,7 @@ export async function flushLocalWrites() {
 }
 
 async function legacySnapshot(trip: Trip): Promise<LegacySnapshot> {
+  if (authSandbox) return { checklist: {} };
   const [raw, checklist] = await Promise.all([readOldLedger(trip.id), Promise.resolve().then(() => {
     const values: Checklist = {};
     if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {

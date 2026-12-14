@@ -1,4 +1,5 @@
 import trips from 'virtual:trip-guide';
+import { authSandbox, takeIdentityReturn } from './auth/runtime';
 import { parseRoute } from './router';
 import { applyFonts, settingsPanel } from './settings';
 import { renderHome } from './views/home';
@@ -25,6 +26,10 @@ import '../theme/print.css';
 const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('应用容器缺失');
 const root = app;
+const authReturn = takeIdentityReturn();
+const environmentNotice = authSandbox ? element('p', 'auth-environment', '测试环境 · 模拟数据') : undefined;
+if (environmentNotice) root.before(environmentNotice);
+const openHomeSettings = () => showDialog(settingsPanel());
 document.documentElement.toggleAttribute('data-apple-standalone', appleStandalone());
 const positions = new Map<string, number>();
 let currentKey = '';
@@ -41,6 +46,7 @@ function render() {
   const tabFocused = document.activeElement?.matches('[role=tab]');
   for (const dialog of document.querySelectorAll('dialog[open]')) (dialog as HTMLDialogElement).close();
   const route = parseRoute(window.location.hash);
+  if (environmentNotice) environmentNotice.hidden = !!route.print;
   const trip = trips.find(value => value.meta.id === route.trip);
   const pageTab = route.settings ? 'settings' : route.ledger ? 'ledger' : undefined;
   const section = pageTab || route.print ? undefined : route.section
@@ -54,7 +60,7 @@ function render() {
     currentKey = '';
   } else if (!trip) {
     viewAbort = new AbortController();
-    root.replaceChildren(renderHome(trips, () => showDialog(settingsPanel()), viewAbort.signal));
+    root.replaceChildren(renderHome(trips, openHomeSettings, viewAbort.signal));
     document.title = '我的旅行';
     currentKey = 'home';
   } else if (route.print) {
@@ -122,6 +128,11 @@ root.addEventListener('contextmenu', event => {
 
 window.addEventListener('hashchange', render);
 render();
+if (import.meta.env.DEV && authSandbox && authReturn) {
+  void import('./auth/client').then(async ({ handleIdentityReturn }) => {
+    if (await handleIdentityReturn(authReturn) && !parseRoute(location.hash).trip) openHomeSettings();
+  });
+}
 
 void registerOffline(async () => {
   if (document.querySelector('.ledger-dialog[open]')) return '请先保存并关闭当前窗口，再更新。';

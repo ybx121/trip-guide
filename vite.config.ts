@@ -1,13 +1,19 @@
 import { defineConfig } from 'vite';
 import { imagetools } from 'vite-imagetools';
 import { VitePWA } from 'vite-plugin-pwa';
+import { mockMode } from './src/auth/config';
+import { mockAuthPlugin } from './server/auth/mock';
 import { tripContent } from './src/content/md-plugin';
 
-export default defineConfig(({ command, isPreview }) => {
+export default defineConfig(({ command, isPreview, mode }) => {
+  const authMock = mode === mockMode;
+  if (authMock && (command !== 'serve' || isPreview)) throw new Error('模拟身份验证只能在本机开发服务中运行');
   const base = command === 'build' || isPreview ? '/trip-guide/' : '/';
   return {
     base,
+    server: authMock ? { host: '127.0.0.1', port: 5174, strictPort: true } : undefined,
     plugins: [
+      authMock && mockAuthPlugin(),
       tripContent(),
       imagetools(),
       VitePWA({

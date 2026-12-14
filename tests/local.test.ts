@@ -220,3 +220,35 @@ it('新备份预览过期或队列写入失败时，清单和账本均不生效'
     ledger: { entries: [expense('e_a')] }, checklist: { umbrella: true, charger: true }, pendingCount: 2,
   });
 });
+
+it('继续读取 v0.5.0 的旅行视图、迁移进度和队列，后续操作沿用原设备与记录版本', async () => {
+  const trip = fixture('v050-installation');
+  const ledger = { ...emptyLedger(trip), entries: [expense('e_v050')], deleted: ['e_old'] };
+  const saved = { ledger, checklist: { umbrella: false }, reviews: [], revision: 9 };
+  const queued = {
+    schemaVersion: 1, tripId: trip.id, opId: 'v050-original-operation', deviceId: 'v050-device', sequence: 9,
+    createdAt: time, source: 'edit', changes: [{ record: 'checklist/umbrella', baseVersion: 0, before: null, after: false }],
+  };
+  // The v0.5.0 canonical hash for an installation with no v0.4.x data.
+  const { createHash } = await import('node:crypto');
+  const legacyDigest = createHash('sha256').update('{"checklist":{}}').digest('hex');
+  const original = indexedDB;
+  vi.stubGlobal('indexedDB', new (indexedDB.constructor as typeof IDBFactory)());
+  try {
+    await localTransaction(['views', 'progress', 'staging', 'pending'], 'readwrite', async tx => {
+      tx.objectStore('views').add(saved, trip.id);
+      tx.objectStore('progress').put({ legacyDigest, versions: { 'checklist/umbrella': 9 } }, [trip.id]);
+      tx.objectStore('progress').put(queued.deviceId, 'device');
+      tx.objectStore('staging').add({ checklist: {} }, [trip.id, legacyDigest]);
+      tx.objectStore('pending').add(queued, [trip.id, 9]);
+    });
+
+    expect(await readLocalTrip(trip)).toMatchObject({ ...saved, pendingCount: 1 });
+    expect(await readPending(trip.id)).toEqual([queued]);
+    await saveChecklist(trip, 'umbrella', true, false);
+    const [fromV050, afterUpgrade] = await readPending(trip.id);
+    expect(fromV050).toEqual(queued);
+    expect(afterUpgrade).toMatchObject({ deviceId: queued.deviceId, sequence: 10,
+      changes: [{ record: 'checklist/umbrella', baseVersion: 9, before: false, after: true }] });
+  } finally { vi.stubGlobal('indexedDB', original); }
+});

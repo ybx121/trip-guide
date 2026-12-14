@@ -83,3 +83,28 @@
 }
 
 .offline-pdf-option[hidden] { display: none; }
+
+.auth-environment {
+  margin: 0;
+  padding: .3rem 1rem;
+  text-align: center;
+  color: var(--ink-text);
+  background: var(--paper);
+  font-size: .85rem;
+}
+
+.personal-sync-controls {
+  display: grid;
+  gap: .55rem;
+}
+
+.personal-sync-controls > .action { justify-self: start; }
+
+.personal-devices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.personal-devices > li { padding: .55rem 0; }
+.personal-devices p { margin: .15rem 0 .35rem; }

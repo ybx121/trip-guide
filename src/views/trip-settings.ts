@@ -1,3 +1,4 @@
+import { authSandbox } from '../auth/runtime';
 import { legacyChecklistLabel } from '../content/checklist';
 import type { CompiledTrip } from '../content/types';
 import { exportCsv, exportLedger, exportTripBackup, previewTripFile } from '../store/ledger-backup';
@@ -23,12 +24,12 @@ export function connectTripSettings(trip: CompiledTrip, main: HTMLElement, signa
   let view: Awaited<ReturnType<typeof readLocalTrip>> | undefined;
   let busy = false;
   let reading = 0;
-  const buttons = [
+  const buttons = authSandbox ? [] : [
     action('导出账本 JSON', () => void perform(async () => exportLedger((await readLocalTrip(meta)).ledger), '已导出账本 JSON')),
     action('导出账本 CSV', () => void perform(async () => exportCsv((await readLocalTrip(meta)).ledger), '已导出账本 CSV')),
     action('全部备份', () => void perform(() => exportTripBackup(meta), '已导出旅行备份')),
   ];
-  if (writable) buttons.push(action('导入并合并', () => file.click()));
+  if (writable && !authSandbox) buttons.push(action('导入并合并', () => file.click()));
   for (const button of buttons) button.disabled = true;
   const retry = action('重新读取本机资料', () => void backgroundRefresh());
   retry.hidden = true;
@@ -37,9 +38,9 @@ export function connectTripSettings(trip: CompiledTrip, main: HTMLElement, signa
     element('h1', '', '设置'),
     element('h2', '', '本机资料'), counts, retry, reviews,
     element('h2', '', '备份与导出'),
-    element('p', 'ledger-muted', '全部备份包含账本、清单和待核对资料。'),
+    element('p', 'ledger-muted', authSandbox ? '测试环境仅使用合成资料。' : '全部备份包含账本、清单和待核对资料。'),
   );
-  if (!writable) paper.append(element('p', 'ledger-muted', '从 iPad 或 iPhone 的主屏幕打开旅行指南，即可导入备份。'));
+  if (!writable && !authSandbox) paper.append(element('p', 'ledger-muted', '从 iPad 或 iPhone 的主屏幕打开旅行指南，即可导入备份。'));
   paper.append(controls, feedback);
   main.append(paper);
 
@@ -58,8 +59,8 @@ export function connectTripSettings(trip: CompiledTrip, main: HTMLElement, signa
     for (const review of data.reviews) {
       const row = element('div', 'ledger-row');
       if (review.kind === 'ledger') {
-        row.append(element('span', '', `账本候选 · ${review.reason}`),
-          action('导出候选账本', () => void perform(() => exportLedger(review.ledger), '已导出候选账本')));
+        row.append(element('span', '', `账本候选 · ${review.reason}`));
+        if (!authSandbox) row.append(action('导出候选账本', () => void perform(() => exportLedger(review.ledger), '已导出候选账本')));
       } else {
         const label = legacyChecklistLabel(review.key) ?? options.get(review.id ?? '') ?? review.key;
         const incoming = review.checked ? '已勾选' : '未勾选';
