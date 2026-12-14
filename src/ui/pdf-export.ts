@@ -1,11 +1,13 @@
 import type { CompiledSection, CompiledTrip } from '../content/types';
 import { standardPdfs } from '../offline/pdfs';
+import { appleStandalone } from '../offline/platform';
 import { printRoute } from '../router';
 import { applePencilEnabled } from '../settings';
 import { readLedger } from '../store/ledger';
 import { showDialog } from './dialogs';
-import { anchor, element } from './dom';
+import { element } from './dom';
 import { toggle } from './ledger-fields';
+import { pdfDownload } from './pdf-download';
 
 export function pdfExport(trip: CompiledTrip, current?: CompiledSection, currentOnly = false) {
   const form = element('form', 'pdf-export');
@@ -46,7 +48,7 @@ export function pdfExport(trip: CompiledTrip, current?: CompiledSection, current
   const split = toggle('AA 结算', false);
   split.wrapper.hidden = true;
   extras.append(ink.wrapper, cover.wrapper, budget.wrapper, split.wrapper);
-  const generate = element('button', 'action ledger-primary', '生成并打印 / 存为 PDF');
+  const generate = element('button', 'action ledger-primary', appleStandalone() ? '预览 PDF' : '生成并打印 / 存为 PDF');
   const refresh = () => {
     selection.hidden = !select?.checked;
     cover.input.disabled = !full.checked;
@@ -83,9 +85,7 @@ export function pdfExport(trip: CompiledTrip, current?: CompiledSection, current
     for (const file of [...files].sort((a, b) => (order.indexOf(a.section) + 1 || Infinity) - (order.indexOf(b.section) + 1 || Infinity))) {
       const tab = trip.sections.find(section => section.meta.id === file.section)?.meta.tab;
       const label = tab ?? (file.section === 'all' ? '完整攻略' : file.section);
-      const link = anchor(file.href, `↓ ${label}`, 'action');
-      link.download = `${trip.meta.name}-${label}.pdf`;
-      links.append(link);
+      links.append(pdfDownload(dialog, file.href, `↓ ${label}`, `${trip.meta.name}-${label}.pdf`));
     }
   });
 }

@@ -36,6 +36,7 @@
   --paper-gutter: 48px;
   --header-height: 60px;
   --tab-height: 52px;
+  --top-bar-inset: env(safe-area-inset-top, 0px);
   --font-sans: "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
   --font-song: "Trip Guide Song", "Noto Serif SC", "Songti SC", serif;
   --font-kai: "LXGW WenKai", "Kaiti SC", serif;
@@ -68,6 +69,12 @@
   --cat-tickets: #207669;
   --cat-shopping: #936b20;
   --cat-other: #676770;
+}
+@media screen {
+  :root[data-apple-standalone] {
+    /* The Home Screen status-bar blur can extend below the reported safe area. */
+    --top-bar-inset: max(56px, calc(env(safe-area-inset-top, 0px) + 16px));
+  }
 }
 :root[data-font-body="song"] { --font-body: var(--font-song); }
 :root[data-font-body="kai"] { --font-body: var(--font-kai); }

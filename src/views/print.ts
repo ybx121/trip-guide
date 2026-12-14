@@ -2,6 +2,7 @@ import { budgetHtml } from '../content/components/budget';
 import type { CompiledTrip } from '../content/types';
 import { InkLayer } from '../ink/render';
 import { readPublishedInk, loadPublishedInk } from '../ink/published';
+import { appleStandalone } from '../offline/platform';
 import type { PrintRoute } from '../router';
 import { tripRoute } from '../router';
 import { applePencilEnabled } from '../settings';
@@ -9,6 +10,7 @@ import { inkKey, inkStore } from '../store/ink';
 import { readLedger } from '../store/ledger';
 import { anchor, element, setImage } from '../ui/dom';
 import { action, formError, status } from '../ui/ledger-fields';
+import { pdfDownload } from '../ui/pdf-download';
 import { ledgerOverview, settlementReport } from './ledger-panels';
 import { sectionView } from './section';
 
@@ -29,13 +31,16 @@ export function renderPrint(trip: CompiledTrip, options: PrintRoute, signal: Abo
   const toolbar = element('div', 'print-toolbar');
   const feedback = status();
   feedback.textContent = '正在准备打印内容…';
-  const print = action('打印 / 存为 PDF', openPrint, 'action ledger-primary');
+  const localPdf = !options.standard && appleStandalone();
+  const print = action(localPdf ? '生成 PDF' : '打印 / 存为 PDF',
+    localPdf ? () => void prepareDownload() : openPrint, 'action ledger-primary');
   print.disabled = true;
   toolbar.append(anchor(tripRoute(meta.id, sections.length === 1 ? sections[0].meta.id : undefined), '‹ 返回攻略'), print, feedback);
   if (!options.standard) page.append(toolbar);
   page.append(documentBody);
   let layers: InkLayer[] = [];
   let isPrinting = false;
+  let downloadUrl: string | undefined;
 
   if (hasCover || (!sections.length && all)) documentBody.append(cover(trip));
   if (hasCover && sections.length) {
@@ -89,6 +94,7 @@ export function renderPrint(trip: CompiledTrip, options: PrintRoute, signal: Abo
     for (const layer of layers) layer.dispose();
     layers = [];
     window.removeEventListener('afterprint', restoreTitle);
+    if (downloadUrl) URL.revokeObjectURL(downloadUrl);
   }, { once: true });
 
   function restoreTitle() {
@@ -108,6 +114,38 @@ export function renderPrint(trip: CompiledTrip, options: PrintRoute, signal: Abo
       window.removeEventListener('afterprint', restoreTitle);
       restoreTitle();
       feedback.textContent = formError(error);
+    }
+  }
+
+  async function prepareDownload() {
+    if (print.disabled) return;
+    print.disabled = true;
+    feedback.textContent = '正在本机生成 PDF…';
+    try {
+      const { createPdf } = await import('../pdf/create');
+      const file = await createPdf(documentBody, name, signal);
+      if (signal.aborted) return;
+      downloadUrl = URL.createObjectURL(file);
+      const download = pdfDownload(page, downloadUrl, '下载 PDF', file.name, 'action ledger-primary');
+      print.replaceWith(download);
+      download.focus({ preventScroll: true });
+      const sharing = { files: [file] };
+      if (navigator.canShare?.(sharing)) {
+        const share = action('分享 / 打印', () => {
+          share.disabled = true;
+          void navigator.share(sharing).then(() => {
+            feedback.textContent = '已交给系统处理 PDF。';
+          }).catch(error => {
+            if (error?.name !== 'AbortError') feedback.textContent = '无法打开分享菜单，可直接下载 PDF。';
+          }).finally(() => { share.disabled = false; });
+        });
+        download.after(share);
+      }
+      feedback.textContent = 'PDF 已生成，可以下载到本机。';
+    } catch {
+      if (signal.aborted) return;
+      feedback.textContent = 'PDF 生成失败，请重试，或返回攻略下载标准版 PDF。';
+      print.disabled = false;
     }
   }
 

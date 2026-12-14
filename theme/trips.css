@@ -103,7 +103,7 @@
   position: sticky;
   top: 0;
   z-index: 5;
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--top-bar-inset);
   background: rgb(251 248 243 / 94%);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
@@ -197,7 +197,7 @@
 }
 .section-body h3 { margin: 18px 0 8px; }
 .section-body [id] {
-  scroll-margin-top: calc(var(--header-height) + var(--tab-height) + env(safe-area-inset-top) + 16px);
+  scroll-margin-top: calc(var(--header-height) + var(--tab-height) + var(--top-bar-inset) + 16px);
 }
 .section-nav {
   display: grid;

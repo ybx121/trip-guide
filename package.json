@@ -51,7 +51,9 @@
     "zod": "^4.6.7"
   },
   "dependencies": {
+    "html2canvas-pro": "2.5.0",
     "idb-keyval": "^6.3.0",
+    "jspdf": "4.2.1",
     "perfect-freehand": "^1.2.3",
     "ulid": "^3.0.2"
   },

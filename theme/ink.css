@@ -137,7 +137,7 @@
 .ink-orphans {
   position: fixed;
   right: max(14px, env(safe-area-inset-right));
-  top: calc(var(--header-height) + var(--tab-height) + env(safe-area-inset-top) + 8px);
+  top: calc(var(--header-height) + var(--tab-height) + var(--top-bar-inset) + 8px);
   width: min(310px, calc(100% - 28px));
   max-height: 55vh;
   overflow: auto;
