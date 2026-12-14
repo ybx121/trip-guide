@@ -4,6 +4,8 @@
 
 在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。当前工作区为 v0.6.0 本地身份验证开发版。 [本地开发记录](docs/releases/v0.6.0-auth-local.md)
 
+[跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果、[Cloudflare Workers Static Assets 测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)和[历次设计版本](design/trip-guide-sync-design-v0.3.0.md#record)。自动同步尚未开放。
+
 ## 本地预览
 
 需要 Node.js 20.19 或更新版本。首次生成字体时还需 Python 3.10 或更新版本（含 `venv`），以及能访问 GitHub 和 PyPI 的网络。后续构建复用本地缓存。
