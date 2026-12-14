@@ -18,7 +18,7 @@ export default defineConfig(({ command, isPreview }) => {
         injectRegister: false,
         includeManifestIcons: false,
         injectManifest: {
-          globPatterns: ['**/*.{js,css,woff2}', '{index.html,manifest.webmanifest,assets/ink-*.json}', 'icons/*.png'],
+          globPatterns: ['**/*.{js,css,woff2}', '{index.html,manifest.webmanifest}', 'icons/*.png'],
           maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
         },
         manifest: {

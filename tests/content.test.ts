@@ -51,7 +51,7 @@ describe('Markdown 编译', () => {
     const markdown = frontmatter +
       card('summary', 'd1-summary', 'route="测试甲 → 测试乙"') +
       card('budget', 'd1-budget', 'day=day-1') +
-      card('checklist', 'd1-list', '', '- [ ] 带雨伞\n- [x] 另一项') +
+      card('checklist', 'd1-list', '', '- [ ] 带雨伞 <!-- check:umbrella -->\n- [x] 另一项 <!-- check:another -->') +
       card('phrases', 'd1-phrases', '', '| 中文 | 当地语 | 发音 |\n|---|---|---|\n| 您好 | 안녕하세요 | an-nyeong |') +
       card('gallery', 'd1-gallery', '', '![测试](../images/sample.jpg)') +
       card('columns', 'd1-columns', '', '段落一\n\n段落二') +
@@ -82,4 +82,13 @@ describe('Markdown 编译', () => {
     ]);
     expect(data.issues.filter(issue => issue.level === 'error')).toHaveLength(2);
   });
+});
+
+it('清单事项的稳定 ID 独立于文字、同名项目和顺序', () => {
+  const before = render('- [ ] 带伞 <!-- check:umbrella -->\n- [ ] 带伞 <!-- check:spare -->\n');
+  const after = render('- [ ] 带伞 <!-- check:spare -->\n- [ ] 带折叠伞 <!-- check:umbrella -->\n');
+  expect(before.checklistIds).toEqual(['umbrella', 'spare']);
+  expect(after.checklistIds).toEqual(['spare', 'umbrella']);
+  expect(serialize(after.fragment)).toMatch(/data-check-id="umbrella"[\s\S]*带折叠伞/);
+  expect(after.blockIds).toEqual([]);
 });

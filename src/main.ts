@@ -1,14 +1,14 @@
 import trips from 'virtual:trip-guide';
 import { parseRoute } from './router';
-import { applePencilEnabled, applyFonts, settingsPanel } from './settings';
+import { applyFonts, settingsPanel } from './settings';
 import { renderHome } from './views/home';
 import { renderTrip } from './views/trip';
-import { connectInk } from './ink/controller';
 import { registerOffline } from './offline/register';
-import { inkStore } from './store/ink';
 import { renderPrint } from './views/print';
 import { connectLedger } from './views/ledger';
-import { flushLedger } from './store/ledger';
+import { connectTripSettings } from './views/trip-settings';
+import { flushLocalWrites, registerChecklistAliases } from './store/local';
+import { connectChecklist, hasChecklistDrafts } from './views/section';
 import { pdfExport } from './ui/pdf-export';
 import { appleStandalone, installRequiredForLocalWrites } from './offline/platform';
 import { anchor, element } from './ui/dom';
@@ -18,7 +18,6 @@ import '../theme/base.css';
 import '../theme/components.css';
 import '../theme/utilities.css';
 import '../theme/trips.css';
-import '../theme/ink.css';
 import '../theme/offline.css';
 import '../theme/ledger.css';
 import '../theme/print.css';
@@ -31,21 +30,20 @@ const positions = new Map<string, number>();
 let currentKey = '';
 let frame = 0;
 let viewAbort: AbortController | undefined;
-let inkSession: ReturnType<typeof connectInk> | undefined;
+for (const { meta, checklistAliases } of trips) registerChecklistAliases(meta.id, checklistAliases);
 history.scrollRestoration = 'manual';
 
 function render() {
   cancelAnimationFrame(frame);
   viewAbort?.abort();
   viewAbort = undefined;
-  inkSession?.dispose();
-  inkSession = undefined;
   if (currentKey) positions.set(currentKey, window.scrollY);
   const tabFocused = document.activeElement?.matches('[role=tab]');
   for (const dialog of document.querySelectorAll('dialog[open]')) (dialog as HTMLDialogElement).close();
   const route = parseRoute(window.location.hash);
   const trip = trips.find(value => value.meta.id === route.trip);
-  const section = route.ledger || route.print ? undefined : route.section
+  const pageTab = route.settings ? 'settings' : route.ledger ? 'ledger' : undefined;
+  const section = pageTab || route.print ? undefined : route.section
     ? trip?.sections.find(value => value.meta.id === route.section) : trip?.sections[0];
   applyFonts(trip, route.print?.standard);
   if (route.invalid || (route.trip && !trip) || (route.section && !section)) {
@@ -66,16 +64,17 @@ function render() {
     currentKey = '';
   } else {
     viewAbort = new AbortController();
-    const inkEnabled = applePencilEnabled();
-    const view = renderTrip(trip, section, inkEnabled, !!route.ledger);
+    const view = renderTrip(trip, section, pageTab);
     root.replaceChildren(view.page);
-    const exportSection = () => pdfExport(trip, section, true);
-    if (section && inkEnabled && view.paper) inkSession = connectInk({ ...view, paper: view.paper }, trip, section, exportSection);
-    if (section && !inkEnabled) view.more.addEventListener('click', exportSection);
+    view.more.addEventListener('click', () => pdfExport(trip, section, true));
     view.pdf.addEventListener('click', () => pdfExport(trip, section));
-    connectLedger(trip, view.main, route.ledger, viewAbort.signal, !installRequiredForLocalWrites(), section?.meta.id);
-    document.title = route.ledger ? `${trip.meta.name} · 账本` : section ? `${trip.meta.name} · ${section.meta.tab}` : trip.meta.name;
-    currentKey = `${trip.meta.id}/${route.ledger ? 'ledger/' + route.ledger : section?.meta.id ?? ''}`;
+    const writable = !installRequiredForLocalWrites();
+    if (view.paper) connectChecklist(view.paper, trip, viewAbort.signal, writable);
+    if (route.settings) connectTripSettings(trip, view.main, viewAbort.signal, writable);
+    else connectLedger(trip, view.main, route.ledger, viewAbort.signal, writable, section?.meta.id);
+    const label = route.settings ? '设置' : route.ledger ? '账本' : section?.meta.tab;
+    document.title = label ? `${trip.meta.name} · ${label}` : trip.meta.name;
+    currentKey = `${trip.meta.id}/${route.settings ? '?v=settings' : route.ledger ? 'ledger/' + route.ledger : section?.meta.id ?? ''}`;
   }
   frame = requestAnimationFrame(() => {
     const active = root.querySelector<HTMLElement>('[role=tab][aria-selected=true]');
@@ -121,28 +120,11 @@ root.addEventListener('contextmenu', event => {
   mapChoices(link.dataset.mapQuery);
 });
 
-const savePendingInk = () => {
-  inkStore.checkpoint();
-  void inkStore.flushAll();
-};
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) savePendingInk();
-});
-window.addEventListener('pagehide', savePendingInk);
-import.meta.hot?.on('vite:beforeFullReload', async () => {
-  inkStore.checkpoint();
-  await inkStore.flushAll();
-});
-void inkStore.recover();
 window.addEventListener('hashchange', render);
 render();
 
 void registerOffline(async () => {
-  if (inkSession?.isWriting()) return '请先退出手写模式，再更新。';
   if (document.querySelector('.ledger-dialog[open]')) return '请先保存并关闭当前窗口，再更新。';
-  if (!await flushLedger()) return '账本仍有记录未能保存，请稍后再试。';
-  inkStore.checkpoint();
-  const saved = await inkStore.flushAll();
-  if (!saved) return '仍有笔迹未能保存，请稍后再试。';
-  if (inkSession?.isWriting()) return '请先退出手写模式，再更新。';
+  if (hasChecklistDrafts()) return '请先处理尚未保存的清单修改，再更新。';
+  if (!await flushLocalWrites()) return '仍有本机资料未能保存，请重试。';
 });

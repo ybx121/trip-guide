@@ -47,12 +47,25 @@ npm run new -- section <slug> <id> <标题>
 | `card` | 可填 `title`，使用 `collapsed` 生成默认折叠的详情区。 |
 | `tip`、`warn`、`note` | 三种提示块。在围栏内填写正文。 |
 | `gallery`、`columns` | 双列图片或内容。窄屏的文字双列会堆叠。 |
-| `checklist` | 输入 `- [ ]` 或 `- [x]`。勾选状态保存在当前浏览器。 |
+| `checklist` | 输入 `- [ ]` 或 `- [x]`，并给每个事项加稳定 ID。勾选状态保存在当前浏览器。 |
 | `phrases` | 三列表格，按「中文、当地语、发音」排列。点击当地语可全屏显示。 |
 | `budget` | 读取 `budget.yaml`，可用 `cat`、`day` 筛选。 |
 | `notes` | `lines=8` 设置横线行数，范围 1–100。 |
 
 地图使用 `trip.yaml` 中的 `maps`（`naver`、`kakao`、`google`、`apple`）。地点组件的 `map` 可填搜索词或完整的 HTTPS 链接。未填时依次使用地址、当地名称或中文名称。使用 `local` 和 `addr` 保存当地语言文字，页面会按旅行的 `locale` 标注语言。
+
+## 清单事项 ID
+
+```markdown
+::: checklist {#prep-packing-list}
+- [ ] 折叠伞 <!-- check:prep-check-umbrella -->
+- [x] 转换插头 <!-- check:prep-check-adapter -->
+:::
+```
+
+清单 ID 在整趟旅行内唯一。改名、移动或重排事项时，保留事项首行的 `<!-- check:… -->`。新增事项可用 `npm run check -- --fix` 补齐 ID。仅含注释的模板占位行会隐藏，可在填写实际内容后分配 ID。
+
+`content/<slug>/checklist-aliases.json` 保存从旧版清单键到稳定 ID 的已核对映射。编辑当前文字时保留映射中的原始文字与次序。映射中的 ID 为历史事项保留，无法确认归属的旧键会留在应用的待核对资料中。
 
 ## 计划预算
 

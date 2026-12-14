@@ -3,7 +3,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { normalizePath, type Plugin } from 'vite';
 import { readRepository, isRaster, sectionHtml } from './repository';
-import { publishedInk } from './published-ink';
 
 const moduleId = 'virtual:trip-guide';
 const resolvedId = '\0' + moduleId;
@@ -12,14 +11,12 @@ export function tripContent(): Plugin {
   let root: string;
   let publicDir: string;
   let base: string;
-  let isBuild: boolean;
   return {
     name: 'trip-guide-content',
     configResolved(config) {
       root = config.root;
       publicDir = config.publicDir;
       base = config.base;
-      isBuild = config.command === 'build';
     },
     resolveId(id) { if (id === moduleId) return resolvedId; },
     configureServer(server) {
@@ -59,9 +56,6 @@ export function tripContent(): Plugin {
         imports.set(path, name);
         return name;
       };
-      const baselines: ReturnType<typeof publishedInk> = isBuild
-        ? publishedInk(root, new Set(trips.map(trip => trip.meta.id))) : new Map();
-      for (const { fileName, source } of baselines.values()) this.emitFile({ type: 'asset', fileName, source });
       const pdfs = (trip: string) => {
         const directory = resolve(publicDir, 'pdf', trip);
         if (!publicDir || !existsSync(directory)) return [];
@@ -72,8 +66,9 @@ export function tripContent(): Plugin {
         }).sort();
       };
       const payload = trips.map(trip => {
-        const baseline = baselines.get(trip.meta.id);
-        const info = { publishedInk: baseline && base + baseline.fileName, pdfs: pdfs(trip.meta.id), meta: trip.meta, budget: trip.budget };
+        const info = {
+          pdfs: pdfs(trip.meta.id), meta: trip.meta, budget: trip.budget, checklistAliases: trip.checklistAliases,
+        };
         const sections = trip.sections.map(section => `{meta:${JSON.stringify(section.meta)},cover:${image(section.coverPath)},html:${JSON.stringify(sectionHtml(section))},blockIds:${JSON.stringify(section.blockIds)},images:[${section.imagePaths.map(image).join(',')}]}`);
         return `{...${JSON.stringify(info)},cover:${image(trip.coverPath)},sections:[${sections.join(',')}]}`;
       });
@@ -88,6 +83,8 @@ export function tripContent(): Plugin {
         this.addWatchFile(resolve(root, 'content', trip.meta.id, 'trip.yaml'));
         const budget = resolve(root, 'content', trip.meta.id, 'budget.yaml');
         if (existsSync(budget)) this.addWatchFile(budget);
+        const aliases = resolve(root, 'content', trip.meta.id, 'checklist-aliases.json');
+        if (existsSync(aliases)) this.addWatchFile(aliases);
         for (const section of trip.sections) this.addWatchFile(section.path);
       }
       return `function responsive(value) {

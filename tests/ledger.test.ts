@@ -4,7 +4,7 @@ import { budgetSchema, tripSchema } from '../src/content/schema';
 import { balances, emptyLedger, expenseHome, me, mergeLedger, parseLedger, suggestTransfers, type Expense } from '../src/ledger/model';
 import { convertMinor, toMinor } from '../src/ledger/money';
 import { costTotal, summarize } from '../src/ledger/summary';
-import { parseRoute, printRoute } from '../src/router';
+import { parseRoute, printRoute, tripSettingsRoute } from '../src/router';
 import { importLedger, readLedger, recordSettlement, removeEntry, removeMember, saveExpense, saveMember, saveSettings } from '../src/store/ledger';
 import { ledgerCsv } from '../src/store/ledger-backup';
 
@@ -116,8 +116,14 @@ it('CSV 包含人民币列，AA 关闭时隐藏成员列，并转义备注公式
 
 it('解析账本和打印范围，标准版屏蔽私人附录，章节锚点保持可用', () => {
   expect(parseRoute('#/jeju/ledger?v=split')).toEqual({ trip: 'jeju', ledger: 'split' });
-  const hash = printRoute('jeju', { sections: ['day-3', 'day-1'], ink: true, cover: false, budget: true, split: true, standard: true });
-  expect(parseRoute(hash).print).toEqual({ sections: ['day-3', 'day-1'], ink: true, cover: false, budget: false, split: false, standard: true });
+  const hash = printRoute('jeju', { sections: ['day-3', 'day-1'], cover: false, budget: true, split: true, standard: true });
+  expect(parseRoute(hash).print).toEqual({ sections: ['day-3', 'day-1'], cover: false, budget: false, split: false, standard: true });
   expect(parseRoute('#/jeju/day-1#d1-morning')).toEqual({ trip: 'jeju', section: 'day-1', anchor: 'd1-morning' });
   expect(parseRoute('#/jeju/print?s=').invalid).toBe(true);
+});
+
+it('旅行设置具有独立路由，保留账本设置和同名章节的路由', () => {
+  expect(parseRoute(tripSettingsRoute('jeju'))).toEqual({ trip: 'jeju', settings: true });
+  expect(parseRoute('#/jeju/ledger?v=settings')).toEqual({ trip: 'jeju', ledger: 'settings' });
+  expect(parseRoute('#/jeju/settings')).toMatchObject({ trip: 'jeju', section: 'settings' });
 });

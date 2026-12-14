@@ -11,6 +11,7 @@ export type CompiledSection = {
 export type CompiledTrip = {
   meta: Trip;
   sections: CompiledSection[];
+  checklistAliases?: Record<string, string>;
   publishedInk?: string;
   pdfs: string[];
   budget?: Budget;

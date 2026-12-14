@@ -14,7 +14,7 @@ type Element = DefaultTreeAdapterTypes.Element;
 type Parent = DefaultTreeAdapterTypes.ParentNode;
 type Child = DefaultTreeAdapterTypes.ChildNode;
 export type Issue = { level: 'error' | 'warning'; message: string; line?: number };
-type Block = { id: string; line: number; kind: 'heading' | 'container' };
+type Block = { id: string; line: number; kind: 'heading' | 'container' | 'checklist' };
 type Reference = { kind: 'link' | 'image'; node: Element; value: string };
 const open = 'container_trip_open';
 const close = 'container_trip_close';
@@ -106,8 +106,9 @@ export function compileMarkdown(source: string, trip: Trip, budget?: Budget) {
   const report = (level: Issue['level'], message: string, line?: number) => issues.push({ level, message, line });
   const addBlock = (id: string, line: number, kind: Block['kind']) => {
     blocks.push({ id, line, kind });
-    if (id && !idPattern.test(id)) report('error', `块 ID 格式无效：${id}`, line + 1);
-    if (!id) report('error', '缺少块 ID', line + 1);
+    const label = kind === 'checklist' ? '清单事项 ID' : '块 ID';
+    if (id && !idPattern.test(id)) report('error', `${label} 格式无效：${id}`, line + 1);
+    if (!id) report('error', `缺少${label}`, line + 1);
   };
 
   for (const token of tokens) {
@@ -153,6 +154,14 @@ export function compileMarkdown(source: string, trip: Trip, budget?: Budget) {
           if (tokens[index].type === 'list_item_close' && tokens[index].level === token.level) break;
         }
         continue;
+      }
+      if (String(token.attrGet('class')).split(' ').includes('task-list-item')) {
+        const [start] = token.map;
+        const markers = [...lines[start].matchAll(/<!--\s*check:([^<>]*?)\s*-->/g)];
+        if (markers.length > 1) report('error', '每个清单事项只能有一个 ID', start + offset + 1);
+        const id = markers[0]?.[1] ?? '';
+        addBlock(id, start + offset, 'checklist');
+        if (id) token.attrSet('data-check-id', id);
       }
     }
     if (token.type === 'html_block') {
@@ -208,6 +217,7 @@ export function compileMarkdown(source: string, trip: Trip, budget?: Budget) {
 
   const fragment = parseFragment(render(0, filtered.length));
   const blockIds: string[] = [];
+  const checklistIds = blocks.filter(block => block.kind === 'checklist' && block.id).map(block => block.id);
   const references: Reference[] = [];
   for (const node of elements(fragment)) {
     const id = getAttribute(node, 'id');
@@ -226,7 +236,7 @@ export function compileMarkdown(source: string, trip: Trip, budget?: Budget) {
       if (href !== undefined) references.push({ kind: 'link', node, value: href });
     }
   }
-  return { meta, fragment, blockIds, references, blocks, issues, budgetDays };
+  return { meta, fragment, blockIds, checklistIds, references, blocks, issues, budgetDays };
 }
 
 export type MarkdownSection = ReturnType<typeof compileMarkdown>;

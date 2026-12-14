@@ -65,3 +65,16 @@ it('提示大于 5 MiB 的原图、未引用图片和离线包无法保存的远
     ['warning', '当前旅行内容未引用此图片'],
   ]);
 });
+
+it('补齐清单事项 ID、忽略模板占位行，并阻止跨章节复用清单 ID', () => {
+  appendFileSync(day, '\n- [ ] 一件物品\n- [x] 另一件物品 <!-- check:fixed-check -->\n- [ ] <!-- 占位 -->\n');
+  expect(check(root).issues.map(issue => issue.message)).toEqual(['缺少清单事项 ID']);
+  expect(check(root, true).fixed).toBe(1);
+  const source = readFileSync(day, 'utf8');
+  expect(source).toMatch(/一件物品 <!-- check:d1-x[a-f0-9]{12} -->/);
+  expect(source).toContain('另一件物品 <!-- check:fixed-check -->');
+  expect(source).toContain('- [ ] <!-- 占位 -->');
+  expect(check(root, true).fixed).toBe(0);
+  appendFileSync(join(trip, 'sections', '00-prep.md'), '\n- [ ] 改名后重用 <!-- check:fixed-check -->\n');
+  expect(check(root).issues.map(issue => issue.message)).toContain('重复清单事项 ID：fixed-check');
+});

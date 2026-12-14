@@ -2,7 +2,6 @@ import type { CompiledSection, CompiledTrip } from '../content/types';
 import { standardPdfs } from '../offline/pdfs';
 import { appleStandalone } from '../offline/platform';
 import { printRoute } from '../router';
-import { applePencilEnabled } from '../settings';
 import { readLedger } from '../store/ledger';
 import { showDialog } from './dialogs';
 import { element } from './dom';
@@ -39,15 +38,11 @@ export function pdfExport(trip: CompiledTrip, current?: CompiledSection, current
 
   const extras = element('fieldset');
   extras.append(element('legend', '', '内容'));
-  const canInk = applePencilEnabled();
-  const ink = toggle('包含手写笔记', canInk);
-  ink.input.disabled = !canInk;
-  ink.wrapper.hidden = !canInk;
   const cover = toggle('封面与目录', true);
   const budget = toggle('预算与实际支出', false);
   const split = toggle('AA 结算', false);
   split.wrapper.hidden = true;
-  extras.append(ink.wrapper, cover.wrapper, budget.wrapper, split.wrapper);
+  extras.append(cover.wrapper, budget.wrapper, split.wrapper);
   const generate = element('button', 'action ledger-primary', appleStandalone() ? '预览 PDF' : '生成并打印 / 存为 PDF');
   const refresh = () => {
     selection.hidden = !select?.checked;
@@ -69,7 +64,7 @@ export function pdfExport(trip: CompiledTrip, current?: CompiledSection, current
     const sections = full.checked ? 'all' : single?.checked && current
       ? [current.meta.id] : checks.filter(check => check.input.checked).map(check => check.id);
     location.hash = printRoute(trip.meta.id, {
-      sections, ink: canInk && ink.input.checked, cover: full.checked && cover.input.checked,
+      sections, cover: full.checked && cover.input.checked,
       budget: budget.input.checked, split: !split.wrapper.hidden && split.input.checked, standard: false,
     });
     dialog.close();
@@ -79,7 +74,7 @@ export function pdfExport(trip: CompiledTrip, current?: CompiledSection, current
     if (!dialog.open) return;
     links.replaceChildren();
     notice.textContent = files.length ? (generatedAt
-      ? `包含已发布笔记 · 构建于 ${new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' }).format(new Date(generatedAt))}`
+      ? `构建于 ${new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' }).format(new Date(generatedAt))}`
       : '可下载随站点发布的文件。') : '当前站点暂无标准版 PDF。';
     const order = ['all', ...trip.sections.map(section => section.meta.id)];
     for (const file of [...files].sort((a, b) => (order.indexOf(a.section) + 1 || Infinity) - (order.indexOf(b.section) + 1 || Infinity))) {

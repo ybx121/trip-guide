@@ -3,11 +3,12 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parse } from 'yaml';
 import { serialize } from 'parse5';
 import { compileMarkdown, setAttribute, type Issue, type MarkdownSection } from './markdown';
+import { legacyChecklistLabel } from './checklist';
 import { budgetSchema, idPattern, tripSchema, type Budget, type Trip } from './schema';
 
 export type FileIssue = Issue & { file: string };
 type SectionFile = MarkdownSection & { path: string; source: string; coverPath?: string; imagePaths: string[] };
-type TripDirectory = { meta: Trip; sections: SectionFile[]; coverPath?: string; budget?: Budget };
+type TripDirectory = { meta: Trip; sections: SectionFile[]; coverPath?: string; budget?: Budget; checklistAliases: Record<string, string> };
 
 const raster = /\.(?:jpg|jpeg|png|webp|avif|tiff?|gif|heif)$/i;
 const supportedImage = new RegExp(raster.source + '|\\.svg$', 'i');
@@ -56,6 +57,8 @@ export function readRepository(root: string, { scanInk = false, scanImages = fal
     const sectionsDir = join(folder, 'sections');
     const sections: SectionFile[] = [];
     const blocks = new Map<string, string>();
+    const checklistIds = new Set<string>();
+    const checklistAliases: Record<string, string> = {};
     try {
       const meta = tripSchema.parse(parse(readFileSync(tripFile, 'utf8')));
       if (meta.id !== item.name) error(tripFile, '旅行 id 必须与目录名一致');
@@ -66,7 +69,7 @@ export function readRepository(root: string, { scanInk = false, scanImages = fal
         catch (cause) { error(budgetFile, String(cause)); }
       }
 
-      trips.push({ meta, sections, coverPath, budget });
+      trips.push({ meta, sections, coverPath, budget, checklistAliases });
       const ids = new Set<string>();
       if (existsSync(sectionsDir)) {
         for (const name of readdirSync(sectionsDir).filter(name => name.endsWith('.md')).sort()) {
@@ -85,11 +88,33 @@ export function readRepository(root: string, { scanInk = false, scanImages = fal
               if (existing) error(path, `重复块 ID：${id} 已在 ${relative(root, existing)} 使用`);
               blocks.set(id, path);
             }
+            for (const id of compiled.checklistIds) {
+              if (checklistIds.has(id)) error(path, `重复清单事项 ID：${id}`);
+              checklistIds.add(id);
+            }
             if (section.meta.cover) section.coverPath = image(path, section.meta.cover, false);
             sections.push(section);
             bySectionFile.set(path, { trip: meta.id, section });
           } catch (cause) { error(path, String(cause)); }
         }
+      }
+
+      const aliasesFile = join(folder, 'checklist-aliases.json');
+      if (existsSync(aliasesFile)) {
+        try {
+          const entries: unknown = JSON.parse(readFileSync(aliasesFile, 'utf8'));
+          if (!entries || typeof entries !== 'object' || Array.isArray(entries)) throw new Error('旧清单映射须为对象');
+          for (const [key, id] of Object.entries(entries)) {
+            if (legacyChecklistLabel(key) === undefined || typeof id !== 'string' || !idPattern.test(id)) {
+              throw new Error(`旧清单映射无效：${key}`);
+            }
+            // A retired item's ID remains reserved for its historical key.
+            checklistAliases[key] = id;
+          }
+        } catch (cause) { error(aliasesFile, String(cause)); }
+      }
+      for (const id of checklistIds) {
+        if (blocks.has(id)) error(blocks.get(id)!, `清单事项 ID 与块 ID 重复：${id}`);
       }
 
       if (meta.sections) {

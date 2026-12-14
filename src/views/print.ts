@@ -1,18 +1,14 @@
 import { budgetHtml } from '../content/components/budget';
 import type { CompiledTrip } from '../content/types';
-import { InkLayer } from '../ink/render';
-import { readPublishedInk, loadPublishedInk } from '../ink/published';
 import { appleStandalone } from '../offline/platform';
 import type { PrintRoute } from '../router';
 import { tripRoute } from '../router';
-import { applePencilEnabled } from '../settings';
-import { inkKey, inkStore } from '../store/ink';
-import { readLedger } from '../store/ledger';
+import { readLocalTrip } from '../store/local';
 import { anchor, element, setImage } from '../ui/dom';
 import { action, formError, status } from '../ui/ledger-fields';
 import { pdfDownload } from '../ui/pdf-download';
 import { ledgerOverview, settlementReport } from './ledger-panels';
-import { sectionView } from './section';
+import { applyChecklist, sectionView } from './section';
 
 export function renderPrint(trip: CompiledTrip, options: PrintRoute, signal: AbortSignal) {
   const { meta } = trip;
@@ -20,7 +16,6 @@ export function renderPrint(trip: CompiledTrip, options: PrintRoute, signal: Abo
   const ids = all ? trip.sections.map(section => section.meta.id) : options.sections as string[];
   const sections = trip.sections.filter(section => ids.includes(section.meta.id));
   const hasCover = all && options.cover;
-  const ink = options.ink && (options.standard || applePencilEnabled());
   const name = `${meta.name}-${all ? '完整攻略' : sections.map(section => section.meta.tab).join('、')}`;
   const page = element('div', 'print-view');
   const documentBody = element('main', 'print-document');
@@ -38,7 +33,6 @@ export function renderPrint(trip: CompiledTrip, options: PrintRoute, signal: Abo
   toolbar.append(anchor(tripRoute(meta.id, sections.length === 1 ? sections[0].meta.id : undefined), '‹ 返回攻略'), print, feedback);
   if (!options.standard) page.append(toolbar);
   page.append(documentBody);
-  let layers: InkLayer[] = [];
   let isPrinting = false;
   let downloadUrl: string | undefined;
 
@@ -59,7 +53,7 @@ export function renderPrint(trip: CompiledTrip, options: PrintRoute, signal: Abo
     documentBody.append(contents);
   }
 
-  const papers = sections.map(section => {
+  for (const section of sections) {
     const paper = sectionView(trip, section, options.standard ? 'standard-print' : 'private-print');
     paper.classList.add('print-sheet', 'print-chapter');
     for (const detail of paper.querySelectorAll('details')) {
@@ -67,8 +61,7 @@ export function renderPrint(trip: CompiledTrip, options: PrintRoute, signal: Abo
       detail.querySelector('summary')?.addEventListener('click', event => event.preventDefault());
     }
     documentBody.append(paper);
-    return { paper, section };
-  });
+  }
 
   if ((options.standard && all) || options.budget) {
     const publicBudget = budgetHtml(meta, trip.budget, '', '', value => {
@@ -86,13 +79,9 @@ export function renderPrint(trip: CompiledTrip, options: PrintRoute, signal: Abo
 
   const fit = () => {
     page.style.setProperty('--preview-zoom', String(Math.min(1, page.clientWidth / 800 || 1)));
-    for (const layer of layers) layer.position();
   };
   window.addEventListener('resize', fit, { signal });
-  window.addEventListener('beforeprint', () => { for (const layer of layers) layer.position(); }, { signal });
   signal.addEventListener('abort', () => {
-    for (const layer of layers) layer.dispose();
-    layers = [];
     window.removeEventListener('afterprint', restoreTitle);
     if (downloadUrl) URL.revokeObjectURL(downloadUrl);
   }, { once: true });
@@ -152,8 +141,11 @@ export function renderPrint(trip: CompiledTrip, options: PrintRoute, signal: Abo
   async function prepare() {
     if (!all && sections.length !== ids.length) throw new Error('所选章节已变动，请返回重新选择。');
     fit();
-    const personal = !options.standard && (options.budget || options.split) ? await readLedger(meta) : undefined;
+    const needsChecklist = !!documentBody.querySelector('[data-check-id]');
+    const local = !options.standard && (needsChecklist || options.budget || options.split) ? await readLocalTrip(meta) : undefined;
     if (signal.aborted) return;
+    if (local) applyChecklist(documentBody, local.checklist);
+    const personal = local?.ledger;
     if (personal && options.budget) {
       const panel = appendix('预算与实际支出');
       panel.append(ledgerOverview(trip, personal, false));
@@ -169,29 +161,12 @@ export function renderPrint(trip: CompiledTrip, options: PrintRoute, signal: Abo
       documentBody.append(panel);
     }
     for (const image of documentBody.querySelectorAll('img')) image.loading = 'eager';
-    const [, , baseline] = await Promise.all([
+    await Promise.all([
       document.fonts.ready, Promise.all([...documentBody.querySelectorAll('img')].map(image => image.decode())),
-      !ink ? undefined : options.standard ? readPublishedInk(trip) : loadPublishedInk(trip),
     ]);
     if (signal.aborted) return;
-    if (ink) {
-      const keys = papers.map(({ section }) => inkKey(meta.id, section.meta.id));
-      if (!options.standard) await Promise.all(keys.map(key => inkStore.load(key)));
-      if (signal.aborted) return;
-      if (!options.standard && keys.some(key => inkStore.failed(key))) throw new Error('部分本机笔迹无法读取，请重试。');
-      papers.forEach(({ paper, section }, index) => {
-        const data = options.standard
-          ? baseline?.sections[section.meta.id] : inkStore.current(keys[index]);
-        if (!data?.strokes.length) return;
-        const strokeData = { ...data, strokes: data.strokes.filter(stroke => !data.deleted.includes(stroke.id)) };
-        const layer = new InkLayer(paper);
-        layers.push(layer);
-        layer.render(strokeData);
-        layer.fitPrint(strokeData);
-      });
-    }
     page.dataset.printReady = 'true';
-    feedback.textContent = '';
+    feedback.textContent = local?.migrationError ? '无法复查旧资料，预览使用上次保存的本机资料。' : '';
     print.disabled = false;
   }
   requestAnimationFrame(() => {

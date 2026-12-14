@@ -1,52 +1,93 @@
 import type { Trip } from '../content/schema';
+import { idPattern } from '../content/schema';
+import { legacyChecklistLabel } from '../content/checklist';
 import { categoryNames } from '../content/finance-options';
-import { makeBackup, parseBackup } from '../ink/schema';
-import { expenseHome, me, parseLedger, paymentNames, type Ledger } from '../ledger/model';
+import { emptyLedger, expenseHome, me, paymentNames, type Ledger } from '../ledger/model';
 import { minorDigits } from '../ledger/money';
-import { inkKey, inkStore } from './ink';
-import { shareFile } from './ink-backup';
-import { importLedger } from './ledger';
+import { shareFile } from '../ui/share-file';
+import { changeLocalTrip, mergeLocalInput, readLocalTrip, type Checklist, type LocalView, type Review } from './local';
+import { sameValue, validateLedger } from './local-ledger';
 
-const prefix = (trip: string) => `trip-guide/check/${trip}/`;
 const jsonFile = (data: unknown, name: string) => new File([JSON.stringify(data, null, 2)], name, { type: 'application/json' });
 export const exportLedger = (data: Ledger) => shareFile(jsonFile(data, `${data.trip}.ledger.json`));
 
-export async function exportTripBackup(data: Ledger) {
-  const ink = await inkStore.trip(data.trip);
-  if (!ink.complete) throw new Error('无法读取全部本机笔迹，请稍后重试');
-  const checklist: Record<string, string> = {};
-  for (let index = 0; index < localStorage.length; index++) {
-    const key = localStorage.key(index);
-    if (key?.startsWith(prefix(data.trip))) {
-      const value = localStorage.getItem(key);
-      if (value === '0' || value === '1') checklist[key.slice(prefix(data.trip).length)] = value;
-    }
-  }
-  return shareFile(jsonFile({
-    schema: 1, type: 'trip-backup', trip: data.trip, exportedAt: new Date().toISOString(),
-    ledger: data, ink: makeBackup(data.trip, ink.localSections), checklist,
-  }, `${data.trip}.backup.json`));
+export function makeTripBackup(view: LocalView, exportedAt = new Date().toISOString()) {
+  return {
+    schema: 2, type: 'trip-backup', trip: view.ledger.trip, exportedAt,
+    contains: ['ledger', 'checklist', 'reviews'], ledger: view.ledger, checklist: view.checklist, reviews: view.reviews,
+  };
 }
 
-export async function importTripFile(trip: Trip, file: File) {
-  if (file.size > 50 * 1024 * 1024) throw new Error('备份文件超过 50 MB');
-  let data: Record<string, unknown>;
-  try { data = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); }
-  catch { throw new Error('无法读取备份 JSON'); }
-  if (data?.type !== 'trip-backup') return importLedger(trip, data);
-  if (data.schema !== 1 || data.trip !== trip.id) throw new Error('备份格式无效或属于其他旅行');
-  const ledger = parseLedger(data.ledger, trip.id);
-  const ink = parseBackup(JSON.stringify(data.ink) ?? '', trip.id);
-  if (!data.checklist || typeof data.checklist !== 'object' || Array.isArray(data.checklist)) throw new Error('清单备份格式无效');
-  const checks = Object.entries(data.checklist);
-  if (checks.some(([key, value]) => !/^[a-z][a-z0-9-]*\/\[.+\]\/\d+$/.test(key) || !['0', '1'].includes(value))) {
+export async function exportTripBackup(trip: Trip) {
+  return shareFile(jsonFile(makeTripBackup(await readLocalTrip(trip)), `${trip.id}.backup.json`));
+}
+
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('备份格式无效');
+  return value as Record<string, unknown>;
+}
+
+function parseChecks(value: unknown, legacy = false): Checklist {
+  return Object.fromEntries(Object.entries(object(value)).map(([key, checked]) => {
+    if (legacy && legacyChecklistLabel(key) !== undefined && (checked === '0' || checked === '1')) return [key, checked === '1'];
+    if (!legacy && idPattern.test(key) && typeof checked === 'boolean') return [key, checked];
     throw new Error('清单备份格式无效');
-  }
-  const result = await importLedger(trip, ledger);
-  for (const [section, patch] of Object.entries(ink.sections)) inkStore.edit(inkKey(trip.id, section), patch);
-  for (const [key, value] of checks) localStorage.setItem(prefix(trip.id) + key, value);
-  if (!await inkStore.flushAll()) throw new Error('仍有笔迹未能保存，可重试导入');
-  return result;
+  }));
+}
+
+function parseReviews(input: unknown, trip: string): Review[] {
+  if (!Array.isArray(input)) throw new Error('待核对资料格式无效');
+  return input.map(value => {
+    const row = object(value);
+    if (row.kind === 'ledger' && typeof row.reason === 'string') {
+      return { kind: 'ledger', reason: row.reason, ledger: validateLedger(row.ledger, trip) };
+    }
+    if (row.kind === 'checklist' && typeof row.key === 'string' && typeof row.checked === 'boolean' &&
+        (row.id === undefined || typeof row.id === 'string' && idPattern.test(row.id)) &&
+        (row.current === undefined || typeof row.current === 'boolean')) {
+      return { kind: 'checklist', key: row.key, checked: row.checked, id: row.id, current: row.current };
+    }
+    throw new Error('待核对资料格式无效');
+  });
+}
+
+export async function previewTripFile(trip: Trip, file: File) {
+  if (file.size > 50 * 1024 * 1024) throw new Error('备份文件超过 50 MB');
+  let json: unknown;
+  try { json = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); }
+  catch { throw new Error('无法读取备份 JSON'); }
+  const data = object(json);
+  let skippedInk = false;
+  let input;
+  if (data.type === 'trip-backup') {
+    if ((data.schema !== 1 && data.schema !== 2) || data.trip !== trip.id) throw new Error('备份格式无效或属于其他旅行');
+    const ledger = validateLedger(data.ledger, trip.id);
+    skippedInk = Object.hasOwn(data, 'ink');
+    input = data.schema === 1 ? { ledger, legacyChecklist: parseChecks(data.checklist, true) }
+      : { ledger, checklist: parseChecks(data.checklist), reviews: parseReviews(data.reviews ?? [], trip.id) };
+  } else input = { ledger: validateLedger(data, trip.id) };
+
+  const current = await readLocalTrip(trip);
+  if (current.migrationError) throw current.migrationError;
+  const apply = (view: LocalView) => mergeLocalInput(view, emptyLedger(trip), input);
+  const next = apply(current);
+  const ids = new Set(current.ledger.entries.map(entry => entry.id));
+  const retained = new Set(next.ledger.entries.map(entry => entry.id));
+  return {
+    skippedInk,
+    added: next.ledger.entries.filter(entry => !ids.has(entry.id)).length,
+    removed: current.ledger.entries.filter(entry => !retained.has(entry.id)).length,
+    members: next.ledger.members.filter(member =>
+      !sameValue(member, current.ledger.members.find(previous => previous.id === member.id))).length,
+    settingsChanged: !sameValue(next.ledger.settings, current.ledger.settings),
+    checks: Object.entries(next.checklist).filter(([id, checked]) => !Object.hasOwn(current.checklist, id) ||
+      current.checklist[id] !== checked).length,
+    reviews: next.reviews.length - current.reviews.length,
+    commit: () => changeLocalTrip(trip, 'import', view => {
+      if (view.revision !== current.revision) throw new Error('本机资料在预览后已有变动，请重新预览');
+      return apply(view);
+    }),
+  };
 }
 
 function cell(value: string | number) {

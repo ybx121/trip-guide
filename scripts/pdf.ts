@@ -66,7 +66,7 @@ async function generate() {
         await mkdir(directory, { recursive: true });
         for (const section of ['all', ...trip.sections.map(section => section.meta.id)]) {
           const url = new URL(printRoute(id, {
-            sections: section === 'all' ? 'all' : [section], standard: true, ink: true,
+            sections: section === 'all' ? 'all' : [section], standard: true,
             cover: true, budget: false, split: false,
           }), base);
           url.searchParams.set('pdf-build', `${id}-${section}`);

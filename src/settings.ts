@@ -5,8 +5,6 @@ import { offlineSettings } from './ui/offline';
 export const fontLabels = { sans: '系统黑体', song: '思源宋体', kai: '霞鹜文楷' } as const;
 type Heading = Font | 'body';
 type Preferences = { body?: Font; heading?: Heading };
-const pencilKey = 'trip-guide/pencil-always';
-const inkEnabledKey = 'trip-guide/ink-enabled';
 const settingsKey = 'trip-guide/fonts';
 
 export function getPreference(key: string) {
@@ -34,10 +32,8 @@ export function applyFonts(trip?: CompiledTrip, standard = false) {
   document.documentElement.dataset.fontHeading = heading;
 }
 
-let inkEnabled = getPreference(inkEnabledKey) === '1';
-
-export const applePencilEnabled = () => inkEnabled;
-export const pencilAlways = () => inkEnabled && getPreference(pencilKey) === '1';
+// Kept for the inactive controller. Stored preferences can no longer enable writing.
+export const pencilAlways = () => false;
 
 export function setReadingBodyFont(body: Font, trip: CompiledTrip) {
   preferences.body = body;
@@ -76,35 +72,6 @@ export function settingsPanel(trip?: CompiledTrip) {
   bodySelect.addEventListener('change', refresh);
   headingSelect.addEventListener('change', refresh);
 
-  const inkSettings = document.createElement('div');
-  inkSettings.className = 'ink-preferences';
-  const feature = document.createElement('label');
-  feature.className = 'ink-feature';
-  const toggle = document.createElement('input');
-  toggle.type = 'checkbox';
-  toggle.setAttribute('role', 'switch');
-  toggle.checked = inkEnabled;
-  feature.append('Apple Pencil 手写', toggle);
-  const note = document.createElement('p');
-  note.className = 'ink-preference-note';
-  note.textContent = '关闭后仍会保留本机笔迹。';
-
-  const preference = document.createElement('label');
-  preference.className = 'ink-preference';
-  preference.hidden = !inkEnabled;
-  const always = document.createElement('input');
-  always.type = 'checkbox';
-  always.checked = getPreference(pencilKey) === '1';
-  always.addEventListener('change', () => {
-    savePreference(pencilKey, always.checked ? '1' : '0');
-  });
-  preference.append(always, 'Pencil 始终可写');
-  toggle.addEventListener('change', () => {
-    inkEnabled = toggle.checked;
-    savePreference(inkEnabledKey, inkEnabled ? '1' : '0');
-    preference.hidden = !inkEnabled;
-  });
-  inkSettings.append(feature, note, preference);
-  panel.append(body, heading, sample, inkSettings, offlineSettings());
+  panel.append(body, heading, sample, offlineSettings());
   return panel;
 }

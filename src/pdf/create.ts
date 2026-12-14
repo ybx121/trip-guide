@@ -25,38 +25,10 @@ async function captureStyles(objectUrls: string[], signal: AbortSignal) {
   return files.join('\n');
 }
 
-function sizeInk(svg: SVGSVGElement) {
-  const box = svg.getBBox();
-  let padding = 2;
-  for (const path of svg.querySelectorAll('path')) {
-    const style = getComputedStyle(path);
-    if (style.stroke !== 'none') padding = Math.max(padding, parseFloat(style.strokeWidth) / 2 + 2);
-    path.style.fill = style.fill;
-    path.style.stroke = style.stroke;
-    path.style.opacity = style.opacity;
-  }
-  const left = Math.floor(box.x - padding);
-  const top = Math.floor(box.y - padding);
-  const width = Math.ceil(box.x + box.width + padding) - left;
-  const height = Math.ceil(box.y + box.height + padding) - top;
-  // The live overlay is one pixel tall. Give its SVG actual bounds for rasterization.
-  svg.setAttribute('viewBox', `${left} ${top} ${width} ${height}`);
-  svg.setAttribute('width', String(width));
-  svg.setAttribute('height', String(height));
-  svg.style.width = `${width}px`;
-  svg.style.height = `${height}px`;
-  svg.style.left = `${(parseFloat(svg.style.left) || 0) + left}px`;
-  svg.style.top = `${(parseFloat(svg.style.top) || 0) + top}px`;
-}
-
 function paginate(paper: HTMLElement) {
   const bounds = paper.getBoundingClientRect();
-  const ink = [...paper.querySelectorAll<SVGSVGElement>('.ink')].map(svg => svg.getBoundingClientRect());
-  const left = Math.floor(Math.min(0, ...ink.map(rect => rect.left - bounds.left)));
-  const top = Math.floor(Math.min(0, ...ink.map(rect => rect.top - bounds.top)));
-  const right = Math.ceil(Math.max(bounds.width, ...ink.map(rect => rect.right - bounds.left)));
-  const bottom = Math.ceil(Math.max(bounds.height, ...ink.map(rect => rect.bottom - bounds.top)));
-  const width = right - left;
+  const width = Math.ceil(bounds.width);
+  const bottom = Math.ceil(bounds.height);
   const ratio = (pageWidth - 2 * horizontalMargin) / width;
   const capacity = Math.floor((pageHeight - 2 * verticalMargin) / ratio);
   const blocks = [...paper.querySelectorAll('h1, h2, h3, h4, p, li, tr, img, summary, .ruled-paper')]
@@ -69,7 +41,7 @@ function paginate(paper: HTMLElement) {
       return { top: Math.floor(rect.top - bounds.top - margin), bottom: Math.ceil(end - bounds.top) };
     }).filter(block => block.bottom - block.top < capacity);
   const ranges = [];
-  for (let start = top; start < bottom;) {
+  for (let start = 0; start < bottom;) {
     let end = Math.min(start + capacity, bottom);
     while (true) {
       const crossing = blocks.filter(block => start < block.top && block.top < end && end < block.bottom);
@@ -79,7 +51,7 @@ function paginate(paper: HTMLElement) {
     ranges.push({ start, end });
     start = end;
   }
-  return { paper, left, width, ratio, ranges };
+  return { paper, width, ratio, ranges };
 }
 
 export async function createPdf(documentBody: HTMLElement, title: string, signal: AbortSignal) {
@@ -98,7 +70,6 @@ export async function createPdf(documentBody: HTMLElement, title: string, signal
     if (!sheets.length) throw new Error('没有可以导出的内容。');
     await Promise.all([...capture.querySelectorAll('img')].map(image => image.decode()));
     signal.throwIfAborted();
-    for (const svg of capture.querySelectorAll<SVGSVGElement>('svg.ink')) sizeInk(svg);
     const sheetsWithPages = sheets.map(paginate);
     const contents = new Map([...capture.querySelectorAll<HTMLElement>('[data-print-toc]')]
       .map(entry => [entry.dataset.printToc, entry]));
@@ -115,7 +86,7 @@ export async function createPdf(documentBody: HTMLElement, title: string, signal
     pdf.setTextColor(96, 105, 117);
     const totalPages = pageNumber - 1;
     pageNumber = 0;
-    for (const { paper, left, width, ratio, ranges } of sheetsWithPages) {
+    for (const { paper, width, ratio, ranges } of sheetsWithPages) {
       const bounds = paper.getBoundingClientRect();
       const links = [...paper.querySelectorAll<HTMLAnchorElement>('a[href]')]
         .filter(link => /^https?:$/.test(link.protocol))
@@ -125,7 +96,6 @@ export async function createPdf(documentBody: HTMLElement, title: string, signal
       slice.style.width = `${width}px`;
       paper.before(slice);
       slice.append(paper);
-      paper.style.left = `${-left}px`;
       for (const { start, end } of ranges) {
         signal.throwIfAborted();
         const height = end - start;
@@ -155,7 +125,7 @@ export async function createPdf(documentBody: HTMLElement, title: string, signal
           const y = Math.max(start, rect.top - bounds.top);
           const linkHeight = Math.min(end, rect.bottom - bounds.top) - y;
           if (linkHeight <= 0 || rect.width <= 0) continue;
-          pdf.link(horizontalMargin + (rect.left - bounds.left - left) * ratio, verticalMargin + (y - start) * ratio,
+          pdf.link(horizontalMargin + (rect.left - bounds.left) * ratio, verticalMargin + (y - start) * ratio,
             rect.width * ratio, linkHeight * ratio, { url });
         }
         pdf.text(`${pageNumber} / ${totalPages}`, pageWidth - horizontalMargin, pageHeight - 7, { align: 'right' });

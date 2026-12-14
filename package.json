@@ -1,6 +1,6 @@
 {
   "name": "trip-guide",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,7 +16,8 @@
     "fonts": "tsx scripts/fonts.ts",
     "test": "vitest run",
     "predev": "npm run fonts",
-    "check:annotations": "tsx scripts/check-annotations.ts"
+    "check:annotations": "tsx scripts/check-annotations.ts",
+    "test:browser": "tsx scripts/test-local-browser.ts"
   },
   "devDependencies": {
     "@types/markdown-it": "^14.2.0",
@@ -51,6 +52,7 @@
     "zod": "^4.6.7"
   },
   "dependencies": {
+    "@noble/hashes": "2.2.0",
     "html2canvas-pro": "2.5.0",
     "idb-keyval": "^6.3.0",
     "jspdf": "4.2.1",

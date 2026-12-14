@@ -4,9 +4,10 @@ import { exchangeRate, minorMoney } from '../ledger/money';
 import { currentRates, summarize } from '../ledger/summary';
 import { expenseHome, me, memberColors, paymentNames, referencedMembers, type Ledger, type Member } from '../ledger/model';
 import {
-  ledgerEvents, newMemberId, readLedger, recordSettlement, removeEntry, removeMember, saveMember, saveSettings,
+  ledgerEvents, newMemberId, recordSettlement, removeEntry, removeMember, saveMember, saveSettings,
 } from '../store/ledger';
-import { exportCsv, exportLedger, exportTripBackup, importTripFile } from '../store/ledger-backup';
+import { readLocalTrip } from '../store/local';
+import { sameValue } from '../store/local-ledger';
 import { tripRoute, ledgerRoute, type LedgerTab } from '../router';
 import { anchor, element } from '../ui/dom';
 import { action, choices, field, formError, memberName, status, toggle } from '../ui/ledger-fields';
@@ -32,6 +33,7 @@ export function connectLedger(trip: CompiledTrip, main: HTMLElement, current: Le
   let sequence = 0;
   let busy = false;
   let notice = '';
+  const rateDrafts = new Map<string, string>();
   if (current) {
     paper.append(element('p', '', '正在读取账本…'));
     main.replaceChildren(paper);
@@ -41,12 +43,17 @@ export function connectLedger(trip: CompiledTrip, main: HTMLElement, current: Le
   async function refresh() {
     const attempt = ++sequence;
     try {
-      const data = await readLedger(meta);
+      const { ledger: data, migrationError } = await readLocalTrip(meta);
       if (signal.aborted || attempt !== sequence) return;
+      const changed = !sameValue(ledger, data);
       ledger = data;
-      draw(data);
+      if (changed) draw(data);
+      if (current) feedback.textContent = migrationError ? formError(migrationError) + '。当前显示上次保存的账本。' : notice;
     } catch (error) {
-      if (!signal.aborted && current) paper.replaceChildren(element('h1', '', '账本'), element('p', '', formError(error)));
+      if (signal.aborted || attempt !== sequence || !current) return;
+      feedback.textContent = formError(error);
+      if (!ledger) paper.replaceChildren(element('h1', '', '账本'), feedback,
+        action('重新读取账本', () => void refresh()));
     }
   }
   async function perform(task: () => Promise<unknown>, message = '') {
@@ -228,8 +235,18 @@ export function connectLedger(trip: CompiledTrip, main: HTMLElement, current: Le
     const always = toggle('始终在日程显示「记一笔」', !!data.settings.alwaysShow);
     split.input.disabled = always.input.disabled = !writable;
     for (const [setting, control] of [['split', split], ['alwaysShow', always]] as const) {
-      control.input.addEventListener('change', () => void perform(
-        () => saveSettings(meta, saved => ({ ...saved, [setting]: control.input.checked })), '设置已保存'));
+      control.input.addEventListener('change', () => {
+        const checked = control.input.checked;
+        control.input.checked = !!data.settings[setting];
+        if (busy) return;
+        control.input.disabled = true;
+        void perform(() => saveSettings(meta, saved => {
+          if (saved[setting] !== data.settings[setting] && saved[setting] !== checked) {
+            throw new Error('此设置已在另一页面修改，请核对后重试');
+          }
+          return { ...saved, [setting]: checked };
+        }), '设置已保存').finally(() => { control.input.disabled = !writable; });
+      });
     }
     content.append(split.wrapper, always.wrapper);
     if (data.settings.split) {
@@ -243,7 +260,7 @@ export function connectLedger(trip: CompiledTrip, main: HTMLElement, current: Le
         if (writable) {
           if (member.id !== me) {
             row.append(action(member.archived ? '恢复' : '归档', () => void perform(
-              () => saveMember(meta, { ...member, archived: !member.archived }), '成员已更新')));
+              () => saveMember(meta, { ...member, archived: !member.archived }, member), '成员已更新')));
             if (!used.has(member.id)) row.append(action('删除', () => confirmAction(`删除成员「${member.name}」？`,
               () => removeMember(meta, member), '成员已删除')));
           }
@@ -264,35 +281,25 @@ export function connectLedger(trip: CompiledTrip, main: HTMLElement, current: Le
         input.disabled = !writable;
         const pair = `${source}_CNY`;
         const configured = exchangeRate(currentRates(meta, data), source, 'CNY', meta.homeCurrency);
-        input.value = configured ? String(configured) : '';
+        input.value = rateDrafts.get(pair) ?? (configured ? String(configured) : '');
+        input.addEventListener('input', () => rateDrafts.set(pair, input.value));
         const row = element('div', 'ledger-filters');
         row.append(field(`1 ${source} 折合 CNY`, input));
-        if (writable) row.append(action('保存汇率', () => void perform(() => {
-          const value = Number(input.value.trim().replace(',', '.'));
+        if (writable) row.append(action('保存汇率', () => void perform(async () => {
+          const draft = input.value;
+          const value = Number(draft.trim().replace(',', '.'));
           if (!Number.isFinite(value) || value <= 0) throw new Error('请输入大于零的有效汇率');
-          return saveSettings(meta, saved => ({ ...saved, fx: { ...saved.fx, [pair]: value } }));
+          await saveSettings(meta, saved => {
+            if (saved.fx[pair] !== data.settings.fx[pair] && saved.fx[pair] !== value) {
+              throw new Error('此汇率已在另一页面修改，请核对后重试');
+            }
+            return { ...saved, fx: { ...saved.fx, [pair]: value } };
+          });
+          if (rateDrafts.get(pair) === draft) rateDrafts.delete(pair);
         }, '汇率已保存')));
         content.append(row);
       }
     }
-    content.append(element('h3', '', '备份与导出'), element('p', 'ledger-muted', '账本保存在本机。全部备份包含手写、账本和清单。'));
-    const buttons = element('div', 'ledger-filters');
-    buttons.append(action('导出 JSON', () => void perform(() => exportLedger(data), '已导出账本 JSON')),
-      action('导出 CSV', () => void perform(() => exportCsv(data), '已导出账本 CSV')),
-      action('全部备份', () => void perform(() => exportTripBackup(data), '已导出旅行备份')));
-    if (writable) {
-      const file = element('input');
-      file.type = 'file';
-      file.accept = '.json,application/json';
-      file.hidden = true;
-      file.addEventListener('change', () => {
-        const selected = file.files?.[0];
-        if (selected) void perform(() => importTripFile(meta, selected), '备份已合并');
-        file.value = '';
-      });
-      buttons.append(action('导入并合并', () => file.click()), file);
-    }
-    content.append(buttons);
     return content;
   }
 
@@ -317,7 +324,7 @@ export function connectLedger(trip: CompiledTrip, main: HTMLElement, current: Le
       save.disabled = true;
       try {
         await saveMember(meta, { ...member, id: member?.id ?? newMemberId(), name: name.value.trim(),
-          color: color.value as Member['color'] });
+          color: color.value as Member['color'] }, member);
         dialog.close();
       } catch (error) { message.textContent = formError(error); }
       finally { save.disabled = false; }
