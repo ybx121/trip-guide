@@ -189,5 +189,20 @@
     }
   },
   "active": "97e68f2218b7bea3",
-  "lastOpenFiles": []
+  "lastOpenFiles": [
+    "dist/pdf-manifest.json",
+    "dist/pdf/uk/all.pdf",
+    "dist/pdf/uk",
+    "dist/pdf/spain/all.pdf",
+    "dist/pdf/spain",
+    "dist/pdf/korea/all.pdf",
+    "dist/pdf/korea",
+    "dist/pdf/jeju/appendix.pdf",
+    "dist/pdf/jeju/day-5.pdf",
+    "dist/pdf/jeju/day-4.pdf",
+    "dist/pdf/jeju/day-3.pdf",
+    "fix/trip-guide-offline-test-plan-v0.1.0.md",
+    "dist/assets/cover-pTqHjuU5.webp",
+    "fix/trip-guide-offline-and-connectivity-plan-v0.1.0.md"
+  ]
 }
