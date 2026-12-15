@@ -86,6 +86,7 @@ try {
         await ready(page);
         console.log('chromium 前台注册超时和迟到接管已恢复。');
       } else {
+        // A stalled catalog refresh must not keep the old worker alive during an update.
         fault = (path, _manual, _request, _response) => path === 'fonts/kai-bold.woff2' || path === 'pdf-manifest.json';
         await home(page);
         await ready(page);
@@ -176,45 +177,69 @@ try {
         await pack(offline, 'japan').getByRole('button', { name: /移除/ }).click();
         await pack(offline, 'japan').getByRole('button', { name: '下载离线包' }).waitFor();
         await installed(offline);
-        console.log('chromium 离线包和 PDF 已复核，开始中断升级检查。');
-        const oldTab = await context.newPage();
-        await home(oldTab);
-        await ready(oldTab);
-        await oldTab.evaluate(async ({ key, cache, font, legacy }) => {
-          const saved = await caches.open(cache);
-          const old = await (await saved.match(key))!.json();
-          await saved.put(key, Response.json({ includePdfs: old.includePdfs, files: old.files }));
-          const assets = await caches.open(legacy.shared);
-          const original = await assets.match(font);
-          if (!original) throw Error('字体缺失');
-          await (await caches.open(legacy.core)).put(font.split('?')[0] + '?__WB_REVISION__=fixture', original);
-          await assets.delete(font);
-        }, { key: markerUrl(new URL(base)), cache: packCache(base, 'jeju'), font: new URL(font.path, base).href,
-          legacy: { shared: sharedCache(base), core: legacyCore(base) } });
-        deployment = nextRoot;
-        fault = (path, _manual, _request, response) => {
-          if (path !== next.entry) return false;
-          response.writeHead(503).end();
-          return true;
-        };
-        await offline.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
-        await offline.waitForFunction(async () => !(await navigator.serviceWorker.ready).installing);
-        assert.equal(await offline.locator('html').getAttribute('data-offline-test-build'), null);
-        await oldTab.goto(base + '#/jeju/ledger');
-        await oldTab.getByRole('button', { name: /记一笔/ }).first().click();
-        await oldTab.getByRole('dialog').waitFor();
-        fault = () => false;
-        await offline.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
-        await offline.getByRole('button', { name: '点击更新' }).click();
-        await offline.waitForFunction(entry => document.querySelector<HTMLScriptElement>('script[type=module]')?.src === entry, updated);
-        await ready(offline);
-        const upgradedPack = pack(offline);
-        const needsRepair = upgradedPack.getByRole('button', { name: '重试缺失项' }).and(upgradedPack.locator('button:enabled'));
-        await upgradedPack.getByText('✓ 已离线', { exact: true }).or(needsRepair).waitFor();
-        if (await needsRepair.isVisible()) await needsRepair.click();
-        await installed(offline);
-        assert.equal(await oldTab.getByRole('dialog').count(), 1);
-        await oldTab.close();
+      }
+      console.log(engine.name(), '离线包和 PDF 已复核，开始中断升级检查。');
+      const oldTab = await context.newPage();
+      await home(oldTab);
+      await ready(oldTab);
+      await oldTab.evaluate(async ({ key, cache, font, legacy }) => {
+        const saved = await caches.open(cache);
+        const old = await (await saved.match(key))!.json();
+        await saved.put(key, Response.json({ includePdfs: old.includePdfs, files: old.files }));
+        const assets = await caches.open(legacy.shared);
+        const original = await assets.match(font);
+        if (!original) throw Error('字体缺失');
+        await (await caches.open(legacy.core)).put(font.split('?')[0] + '?__WB_REVISION__=fixture', original);
+        await assets.delete(font);
+      }, { key: markerUrl(new URL(base)), cache: packCache(base, 'jeju'), font: new URL(font.path, base).href,
+        legacy: { shared: sharedCache(base), core: legacyCore(base) } });
+      await oldTab.goto(base + '#/jeju/ledger');
+      await oldTab.getByRole('button', { name: /记一笔/ }).first().click();
+      const draft = oldTab.getByRole('dialog').getByRole('textbox', { name: '备注' });
+      await draft.fill('升级期间的未保存备注');
+      await offline.bringToFront();
+      deployment = nextRoot;
+      let interrupted = false;
+      fault = (path, _manual, _request, response) => {
+        if (path !== next.entry) return false;
+        interrupted = true;
+        response.writeHead(503).end();
+        return true;
+      };
+      // update() can resolve before the install starts. Wait for this worker to fail.
+      await offline.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        registration.addEventListener('updatefound', () => {
+          const candidate = registration.installing!;
+          candidate.addEventListener('statechange', () => {
+            if (candidate.state === 'redundant') document.documentElement.dataset.failedInstall = 'true';
+          });
+        }, { once: true });
+        await registration.update();
+      });
+      await offline.waitForFunction(() => document.documentElement.dataset.failedInstall === 'true');
+      assert(interrupted);
+      assert.equal(await offline.locator('html').getAttribute('data-offline-test-build'), null);
+      assert.equal(await draft.inputValue(), '升级期间的未保存备注');
+      fault = () => false;
+      await offline.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
+      await offline.waitForFunction(async () => (await navigator.serviceWorker.ready).waiting?.state === 'installed');
+      await offline.getByRole('button', { name: '点击更新' }).click();
+      await offline.waitForFunction(entry => document.querySelector<HTMLScriptElement>('script[type=module]')?.src === entry, updated);
+      await ready(offline);
+      const upgradedPack = pack(offline);
+      const needsRepair = upgradedPack.getByRole('button', { name: '重试缺失项' }).and(upgradedPack.locator('button:enabled'));
+      await upgradedPack.getByText('✓ 已离线', { exact: true }).or(needsRepair).waitFor();
+      if (await needsRepair.isVisible()) await needsRepair.click();
+      await installed(offline);
+      assert.equal(await draft.inputValue(), '升级期间的未保存备注');
+      await oldTab.close();
+      await context.setOffline(true);
+      await offline.reload({ waitUntil: 'domcontentloaded' });
+      await ready(offline);
+      await installed(offline);
+      await context.setOffline(false);
+      if (engine === chromium) {
         await offline.goto(base + '#/jeju/ledger?v=entries');
         await offline.getByRole('button', { name: /记一笔/ }).click();
         const entry = offline.getByRole('dialog');

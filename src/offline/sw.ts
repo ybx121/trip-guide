@@ -7,7 +7,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 import manifest from 'virtual:offline-resources';
 import { isMediaResponse, isPackAsset, packPrefix, markerUrl } from './cache';
-import { failureOf, fetchResource, OfflineFailure, validateResource } from './fetch';
+import { failureOf, fetchResource, OfflineFailure, validateResource, withTimeout } from './fetch';
 import { parsePdfCatalog, pdfCatalogCache } from './pdf-catalog';
 import { corePrefix, downloadHeader, installation, isShared, legacyCore, manifestKey, pdfProgram, sharedCache,
   validType, type CoreStep, type ResourceManifest } from './resources';
@@ -59,13 +59,28 @@ const precache = new PrecacheController({ cacheName: coreName, plugins: [{
 }] });
 precache.addToCacheList(self.__WB_MANIFEST);
 
-self.addEventListener('install', event => {
-  event.waitUntil(precache.install(event).catch(async error => {
+async function missingCore() {
+  const keys = await caches.has(coreName) ? await (await caches.open(coreName)).keys() : [];
+  const urls = new Set(keys.map(request => request.url));
+  return entries.filter(item => !urls.has(precache.getCacheKeyForURL(new URL(item.path, scope).href) ?? '')).length;
+}
+
+async function installCore(event: ExtendableEvent) {
+  const fresh = !(await caches.has(coreName));
+  try {
+    await precache.install(event);
+    if (await missingCore()) throw new OfflineFailure('storage');
+  } catch (error) {
+    // WebKit can keep an unreadable entry after a failed install. Only discard
+    // the cache created by this attempt, never an existing or rollback build.
+    if (fresh) await caches.delete(coreName).catch(() => false);
     installFailure = error instanceof OfflineFailure ? error.reason : 'network';
     await broadcast({ phase: 'core', completed, total: entries.length, recent, failure: installFailure });
     throw error;
-  }));
-});
+  }
+}
+
+self.addEventListener('install', event => event.waitUntil(installCore(event)));
 
 const isManual = (request: Request) => request.headers.has(downloadHeader);
 registerRoute(({ url, request }) => !isManual(request) && byUrl.get(url.href)?.kind === 'core', precache.strategy);
@@ -105,14 +120,11 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
 })()));
 
 async function buildState() {
-  const has = await caches.has(coreName);
-  const keys = has ? await (await caches.open(coreName)).keys() : [];
-  const urls = new Set(keys.map(request => request.url));
-  const missing = entries.filter(item => !urls.has(precache.getCacheKeyForURL(new URL(item.path, scope).href) ?? ''));
+  const missing = await missingCore();
   const shared = await caches.has(sharedCache(scope.href)) ? await (await caches.open(sharedCache(scope.href))).keys() : [];
   const sharedUrls = new Set(shared.map(request => request.url));
-  return { manifest, missing: missing.length, extras: installation(manifest).filter(item => !sharedUrls.has(new URL(item.path, scope).href)).length,
-    extrasFailure, completed: entries.length - missing.length, total: entries.length, installFailure, recent };
+  return { manifest, missing, extras: installation(manifest).filter(item => !sharedUrls.has(new URL(item.path, scope).href)).length,
+    extrasFailure, completed: entries.length - missing, total: entries.length, installFailure, recent };
 }
 
 function prepareInstallation() {
@@ -242,13 +254,15 @@ async function readCatalog() {
 if (manifest.standardPdf) registerRoute(({ url, request }) => !isManual(request) && url.href === new URL('pdf-manifest.json', scope).href,
   async ({ request, event }) => {
     const cacheName = pdfCatalogCache(scope.href);
-    const network = (async () => {
-      const response = await fetch(request);
+    // A cached response can finish the page request while waitUntil still holds
+    // the old worker open. Bound the network refresh independently of the page.
+    const network = withTimeout(6000, async signal => {
+      const response = await fetch(request, { signal });
       if (!response.ok || response.redirected || !response.headers.get('content-type')?.includes('application/json') ||
           !parsePdfCatalog(await response.clone().json())) throw Error('目录暂不可用');
       await (await caches.open(cacheName)).put(request, response.clone()).catch(() => {});
       return response;
-    })().catch(() => undefined);
+    }).catch(() => undefined);
     event.waitUntil(network.then(() => {}));
     let timeout: number | undefined;
     const result = await Promise.race([network, new Promise<undefined>(done => { timeout = self.setTimeout(done, 3000); })]);
