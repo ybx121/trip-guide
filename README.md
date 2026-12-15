@@ -1,9 +1,10 @@
 # Trip Guide · 旅行指南
 
 - **[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)**
-- **[打开旅行指南（静态测试版）](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/)** · v0.6.0 第二阶段步骤② · 仅用合成资料
+- **[打开离线修复测试版（Pages，本轮先试）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · 候选入口，仅用合成资料
+- [打开原静态测试版（Workers）](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
 
-本轮先按[离线修复后续测试方案 v0.1.0](fix/trip-guide-offline-test-plan-v0.1.0.md)核对构建和入口，再用[真机验收清单](docs/manual-acceptance-checklist.md#static-test-site)记录设备结果。
+在 iPad Safari 和 Windows Edge 里直接点上面的 Pages 链接。看到「测试环境 · 仅用合成资料」和「基础阅读已就绪」后，另装测试版，从新图标打开并下载济州岛离线包。旧图标仍指向原站，两个测试域名的数据各自保存。详见[本轮入口与安装步骤](docs/manual-acceptance-checklist.md#static-test-site)和[离线修复后续测试方案 v0.1.0](fix/trip-guide-offline-test-plan-v0.1.0.md)。
 
 在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。当前工作区已完成 [v0.6.0 第二阶段本地身份验证开发](docs/releases/v0.6.0-auth-phase-2-local.md)。
 
@@ -30,7 +31,7 @@ npm run dev -- --host
 
 使用 Node.js 22.19 或更新版本及 Playwright Chromium、WebKit。运行 `npm run test:phase2` 可检查正式构建、两种测试构建、Workers 入口和 D1 本地持久化。测试只用合成资料和本地 GitHub 替身，无需云端凭据。
 
-`npm run build:web-test` 生成关闭登录的静态测试包。步骤②真机验收使用页首的静态测试版。`npm run build:web-test:auth` 单独生成身份联调候选包。两个包都要求固定测试来源。本机身份验证演示使用上方回环预览。详见[构建和复测记录](docs/releases/v0.6.0-auth-phase-2-local.md#verification)。
+`npm run build:web-test` 生成关闭登录的 Workers 静态测试包。`npm run build:web-test:auth` 单独生成身份联调候选包。两个包都要求固定测试来源。Pages 使用[独立候选构建](docs/manual-acceptance-checklist.md#offline-connectivity)。本机身份验证演示使用上方回环预览。详见[构建和复测记录](docs/releases/v0.6.0-auth-phase-2-local.md#verification)。
 
 ## 本机资料升级
 
