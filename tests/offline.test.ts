@@ -4,6 +4,7 @@ import { isMediaResponse, isPackAsset, packCache } from '../src/offline/cache';
 import { packAssets, packState } from '../src/offline/packs';
 import { appScope } from '../src/offline/platform';
 import { tripSchema } from '../src/content/schema';
+import { fetchResource } from '../src/offline/fetch';
 
 const scope = new URL('https://site.example/trip-guide/');
 function image(name: string): ImageSource {
@@ -74,8 +75,8 @@ it('按实际离线缓存计入新旧资源，兼容旧离线包，清空后隐�
 
     expect(await packState(trip)).toMatchObject({ stored: false, bytes: undefined });
     files.set(marker, new Response(JSON.stringify({ includePdfs: false, files: [first, second].sort() })));
-    files.set(first, new Response(new Uint8Array(1500)));
-    files.set(second, new Response(new Uint8Array(2500), { headers: { 'content-length': '2500' } }));
+    files.set(first, new Response(new Uint8Array(1500), { headers: { 'content-type': 'image/webp' } }));
+    files.set(second, new Response(new Uint8Array(2500), { headers: { 'content-type': 'image/webp', 'content-length': '2500' } }));
     const legacy = new URL('assets/previous-cover.webp', app).href;
     files.set(legacy, new Response(new Uint8Array(700), {
       headers: { 'content-length': '36', 'content-encoding': 'gzip' },
@@ -90,6 +91,38 @@ it('按实际离线缓存计入新旧资源，兼容旧离线包，清空后隐�
     files.clear();
     expect(await packState(trip)).toMatchObject({ stored: false, bytes: undefined });
   } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('临时错误最多重试三次，404、HTML 回退及版本不符均立即停止', async () => {
+  const url = new URL('fonts/kai-bold.woff2', scope);
+  const item = { path: url.href, kind: 'font' as const, bytes: 5 };
+  const reply = (status: number, type: string) => {
+    const response = new Response('test', { status, headers: { 'content-type': type } });
+    Object.defineProperty(response, 'url', { value: url.href });
+    return response;
+  };
+  vi.useFakeTimers();
+  vi.stubGlobal('navigator', { onLine: true });
+  const fetch = vi.fn(async () => reply(503, 'text/plain'));
+  vi.stubGlobal('fetch', fetch);
+  const progress = vi.fn();
+  try {
+    const result = expect(fetchResource(url, item, progress)).rejects.toMatchObject({ reason: 'temporary' });
+    await vi.runAllTimersAsync();
+    await result;
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(progress.mock.calls.map(call => call[0])).toEqual([1, 2, 3]);
+    fetch.mockClear().mockImplementationOnce(async () => reply(404, 'text/html'))
+      .mockImplementationOnce(async () => reply(200, 'text/html'))
+      .mockImplementationOnce(async () => reply(200, 'font/woff2'));
+    await expect(fetchResource(url, item)).rejects.toMatchObject({ reason: 'version' });
+    await expect(fetchResource(url, item)).rejects.toMatchObject({ reason: 'type' });
+    await expect(fetchResource(url, item)).rejects.toMatchObject({ reason: 'version' });
+    expect(fetch).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   }
 });

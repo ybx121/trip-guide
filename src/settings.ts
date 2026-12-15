@@ -57,7 +57,7 @@ function selectFont(name: keyof Preferences, label: string) {
   return { field, select };
 }
 
-export function settingsPanel(trip?: CompiledTrip) {
+export function settingsPanel(signal: AbortSignal) {
   const { field: body, select: bodySelect } = selectFont('body', '正文');
   const { field: heading, select: headingSelect } = selectFont('heading', '标题');
   const panel = document.createElement('div');
@@ -69,7 +69,7 @@ export function settingsPanel(trip?: CompiledTrip) {
   const refresh = () => {
     preferences = { body: (bodySelect.value || undefined) as Font | undefined, heading: (headingSelect.value || undefined) as Heading | undefined };
     savePreference(settingsKey, JSON.stringify(preferences));
-    applyFonts(trip);
+    applyFonts();
   };
   bodySelect.addEventListener('change', refresh);
   headingSelect.addEventListener('change', refresh);
@@ -81,7 +81,7 @@ export function settingsPanel(trip?: CompiledTrip) {
   identityNote.className = 'ledger-muted';
   identityNote.textContent = testSite ? '测试环境 · 仅用合成资料。登录和内容同步尚未开放。' : '个人同步尚未开放。';
   identity.append(identityTitle, identityNote);
-  panel.append(body, heading, sample, identity, offlineSettings());
+  panel.append(body, heading, sample, identity, offlineSettings(signal));
   if (identityBuild) {
     void import('./ui/personal-sync').then(({ personalSyncSettings }) => {
       if (identity.isConnected) identity.replaceWith(personalSyncSettings());

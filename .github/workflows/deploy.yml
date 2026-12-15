@@ -28,9 +28,10 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - run: sudo apt-get install -y poppler-utils fonts-noto-cjk
       - run: npm run pdf
+      - run: npm run test:offline:browser
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

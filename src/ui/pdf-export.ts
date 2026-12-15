@@ -1,4 +1,5 @@
 import type { CompiledSection, CompiledTrip } from '../content/types';
+import { testSite } from '../auth/runtime';
 import { standardPdfs } from '../offline/pdfs';
 import { appleStandalone } from '../offline/platform';
 import { printRoute } from '../router';
@@ -52,6 +53,7 @@ export function pdfExport(trip: CompiledTrip, current?: CompiledSection, current
   scope.addEventListener('change', refresh);
   refresh();
   const downloads = element('div', 'pdf-standards');
+  downloads.hidden = testSite;
   downloads.append(element('h3', '', '标准版 PDF'));
   const notice = element('p', 'ledger-muted', '正在查询可下载文件…');
   const links = element('div', 'ledger-filters');

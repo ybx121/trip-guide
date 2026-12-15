@@ -24,6 +24,8 @@
     "build:web-test:auth": "npm run fonts && tsx scripts/build-web-test.ts --auth",
     "test:worker": "tsx scripts/test-worker.ts",
     "test:web-test": "tsx scripts/test-web-test.ts",
+    "check:connectivity": "tsx scripts/check-connectivity.ts",
+    "test:offline:browser": "tsx scripts/test-offline-browser.ts",
     "test:phase2": "npm run check && npm test && npm run build && npm run build:web-test && npm run build:web-test:auth && npm run test:worker && npm run test:web-test"
   },
   "devDependencies": {

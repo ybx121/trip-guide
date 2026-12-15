@@ -3,7 +3,7 @@
 - **[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)**
 - **[打开旅行指南（静态测试版）](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/)** · v0.6.0 第二阶段步骤② · 仅用合成资料
 
-设备安装步骤、通过条件和结果记录见[真机验收清单](docs/manual-acceptance-checklist.md#static-test-site)。
+本轮先按[离线修复后续测试方案 v0.1.0](fix/trip-guide-offline-test-plan-v0.1.0.md)核对构建和入口，再用[真机验收清单](docs/manual-acceptance-checklist.md#static-test-site)记录设备结果。
 
 在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。当前工作区已完成 [v0.6.0 第二阶段本地身份验证开发](docs/releases/v0.6.0-auth-phase-2-local.md)。
 
@@ -42,11 +42,19 @@ npm run dev -- --host
 
 线上 HTTPS 或本机生产预览支持离线功能。本机可运行 `npm run build` 与 `npm run preview`，再打开预览地址。
 
-在 iPad 或 iPhone 的 Safari 分享菜单选择「添加到主屏幕」，从主屏幕打开旅行指南，再点旅行卡片上的「下载离线包」。看到「✓ 已离线」后即可断网打开攻略。在 iOS 上，从主屏幕打开应用后可以修改清单、记账和导入备份。图片请放入旅行的 `images/`，并在 Markdown 里用相对路径引用。在线地图和远程图片需要联网。
+首页显示「基础阅读已就绪」后，可断网打开应用和文字章节。在 iPad 或 iPhone 的 Safari 分享菜单选择「添加到主屏幕」，从主屏幕打开旅行指南，再点旅行卡片上的「下载离线包」。「✓ 已离线」表示图片、阅读字体与本机 PDF 程序均已保存。若提示缺项，联网后可以续传。首页「设置 → 离线与存储」可查看接管进度、复查和复制诊断。iOS 的清单、记账和导入可从主屏幕应用使用。图片请放入旅行的 `images/`，并在 Markdown 里用相对路径引用。在线地图和远程图片需要联网。
 
-发布版本的标准 PDF 可以在导出面板下载。下载离线包时勾选「包含标准 PDF」，即可一并保存。
+正式站的标准 PDF 可以在导出面板下载。下载离线包时勾选「包含标准 PDF」，可一并保存目录和文件。目录暂不可用时可先下载普通包。静态测试站提供本机生成 PDF 的功能。
 
 下载后，旅行卡片会在「移除」旁显示该离线包的资源大小，供清理前参考。首页的「封面照片来源」可查看原图和许可。
+
+### 离线复测与候选入口
+
+构建并生成标准 PDF 后，运行 `npm run test:offline:browser`，用 Chromium 和 WebKit 复测慢请求、断网重开、缓存缺项、标准 PDF 分段与本机 PDF。各构建的 `offline-resources.json` 记录构建标识、核心文件、字体、PDF 程序和公开图片的大小与摘要。
+
+`npm run check:connectivity` 从当前网络取样两处线上入口。也可在 `--` 后传入任意数量的 HTTPS `/trip-guide/` 地址。输出包含解析、连接、证书协商、首字节、状态、类型、体积及摘要。测试国内外直连时，各自在当地网络运行并记录设备与时区。
+
+`npm run check:connectivity -- --make-probe` 从正式构建生成公开静态样本，输出到 `.local-build/network-probe`。候选站取得固定 HTTPS 来源后，用 `npm run build:web-test -- --candidate-origin https://你的候选站点` 生成独立静态包，输出到 `.local-build/web-test-candidate`。以输出目录为托管根目录，验证 `/trip-guide/` 下的页面、资源类型与 404。候选包只在指定来源启动，使用合成资料。访问与旧资料迁移的放行条件见[离线修复与国内外访问方案](fix/trip-guide-offline-and-connectivity-plan-v0.1.0.md#acceptance)。
 
 ## 账本、AA 分账与 PDF
 

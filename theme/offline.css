@@ -12,7 +12,7 @@
 .offline-pack-storage { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; }
 .offline-pack-storage[hidden], .offline-pack-size[hidden] { display: none; }
 .offline-pack-storage button { flex: none; }
-.offline-pack button, .pwa-update button, .published-ink-toggle {
+.offline-pack button, .offline-home button, .offline-settings button, .pwa-update button, .published-ink-toggle {
   min-height: 44px;
   padding: 5px 11px;
   border: 1px solid #d8d0c4;
@@ -20,6 +20,10 @@
   color: var(--ink-text);
   background: var(--surface);
 }
+.offline-home { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 12px; color: var(--muted); font-size: var(--fs-xs); }
+.offline-home p { margin: 0 4px 0 0; }
+.offline-pack-detail { margin: 4px 0 0; overflow-wrap: anywhere; }
+.offline-diagnostics { overflow-wrap: anywhere; }
 .offline-pack button:disabled { color: var(--muted); cursor: default; }
 .offline-pack-status { color: var(--c-green); }
 .offline-pack-status:empty { display: none; }
@@ -79,7 +83,7 @@
   line-height: var(--lh-xs);
 }
 @media print {
-  .pwa-update, .offline-pack, .published-ink-toggle, .ink-install-note { display: none !important; }
+  .pwa-update, .offline-home, .offline-pack, .published-ink-toggle, .ink-install-note { display: none !important; }
 }
 
 .offline-pdf-option[hidden] { display: none; }

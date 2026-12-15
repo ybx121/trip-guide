@@ -1,42 +1,52 @@
+import { testSite } from '../auth/runtime';
 import type { CompiledTrip } from '../content/types';
+import { withTimeout } from './fetch';
+import { parsePdfCatalog, type PdfManifest } from './pdf-catalog';
 import { appController, appScope } from './platform';
 
-export type StandardPdf = { trip: string; section: string; bytes: number; revision: string };
-export type PdfManifest = { generatedAt: string; files: StandardPdf[] };
-let catalog: Promise<PdfManifest | undefined> | undefined;
+export type { PdfManifest } from './pdf-catalog';
+export type PdfListing = { catalog?: PdfManifest; live: boolean };
+let catalog: Promise<PdfListing> | undefined;
 let catalogController: ServiceWorker | null | undefined;
 
-export function standardPdfCatalog() {
+export function standardPdfCatalog(refresh = false): Promise<PdfListing> {
+  if (testSite) return Promise.resolve({ live: false });
   const controller = appController();
-  if (catalog && catalogController === controller) return catalog;
+  if (!refresh && catalog && catalogController === controller) return catalog;
   catalogController = controller;
-  const request = fetch(new URL('pdf-manifest.json', appScope()), { signal: AbortSignal.timeout?.(6000) })
-    .then(async response => {
-      if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return undefined;
-      const data = await response.json() as PdfManifest;
-      if (!data || !Number.isFinite(Date.parse(data.generatedAt)) || !Array.isArray(data.files)) return undefined;
-      return { generatedAt: data.generatedAt, files: data.files.filter(file =>
-        file && /^[a-z][a-z0-9-]*$/.test(file.trip) && /^[a-z][a-z0-9-]*$/.test(file.section) &&
-        /^[a-f0-9]{16}$/.test(file.revision) && Number.isSafeInteger(file.bytes) && file.bytes > 0) };
-    }).catch(() => undefined).then(result => {
-      if (!result && catalog === request) catalog = undefined;
-      return result;
-    });
+  const request = withTimeout(6000, async signal => {
+    const response = await fetch(new URL('pdf-manifest.json', appScope()), { signal, redirect: 'error' });
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return { live: false };
+    const catalog = parsePdfCatalog(await response.json());
+    return { catalog, live: Boolean(catalog && !response.headers.has('X-Trip-Guide-Cached-Catalog')) };
+  }).catch(() => ({ live: false })).then(result => {
+    if (!result.live && catalog === request) catalog = undefined;
+    return result;
+  });
   catalog = request;
   return request;
 }
 
-export async function standardPdfs(trip: CompiledTrip) {
-  const manifest = await standardPdfCatalog();
+export function tripPdfCatalog(trip: CompiledTrip, catalog?: PdfManifest) {
   const allowed = new Set(['all', ...trip.sections.map(section => section.meta.id)]);
-  const generated = manifest?.files.filter(file => file.trip === trip.meta.id && allowed.has(file.section)) ?? [];
-  const files = new Map(generated.map(file => [file.section, {
-    section: file.section, bytes: file.bytes,
-    href: new URL(`pdf/${file.trip}/${file.section}.pdf?v=${file.revision}`, appScope()).href,
+  const files = catalog?.files.filter(file => file.trip === trip.meta.id && allowed.has(file.section)) ?? [];
+  return catalog && files.length ? { ...catalog, files } : undefined;
+}
+
+export function pdfUrl(file: PdfManifest['files'][number], scope = appScope()) {
+  return new URL(`pdf/${file.trip}/${file.section}.pdf?v=${file.revision}`, scope).href;
+}
+
+export async function standardPdfs(trip: CompiledTrip) {
+  if (testSite) return { catalog: undefined, generatedAt: undefined, files: [], live: false };
+  const listing = await standardPdfCatalog();
+  const catalog = tripPdfCatalog(trip, listing.catalog);
+  const files = new Map(catalog?.files.map(file => [file.section, {
+    section: file.section, bytes: file.bytes, href: pdfUrl(file),
   }]));
   for (const href of trip.pdfs) {
     const section = decodeURIComponent(new URL(href, appScope()).pathname.split('/').at(-1) ?? '').replace(/\.pdf$/i, '');
     if (!files.has(section)) files.set(section, { section, bytes: 0, href });
   }
-  return { generatedAt: generated.length ? manifest?.generatedAt : undefined, files: [...files.values()] };
+  return { ...listing, catalog, generatedAt: catalog?.generatedAt, files: [...files.values()] };
 }
