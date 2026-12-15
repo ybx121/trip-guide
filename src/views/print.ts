@@ -1,6 +1,8 @@
 import { budgetHtml } from '../content/components/budget';
 import type { CompiledTrip } from '../content/types';
 import { appleStandalone } from '../offline/platform';
+import { prepareLocalPdf } from '../offline/packs';
+import { failureLabels, OfflineFailure } from '../offline/fetch';
 import type { PrintRoute } from '../router';
 import { tripRoute } from '../router';
 import { readLocalTrip } from '../store/local';
@@ -111,6 +113,8 @@ export function renderPrint(trip: CompiledTrip, options: PrintRoute, signal: Abo
     print.disabled = true;
     feedback.textContent = '正在本机生成 PDF…';
     try {
+      await prepareLocalPdf();
+      if (signal.aborted) return;
       const { createPdf } = await import('../pdf/create');
       const file = await createPdf(documentBody, name, signal);
       if (signal.aborted) return;
@@ -131,9 +135,11 @@ export function renderPrint(trip: CompiledTrip, options: PrintRoute, signal: Abo
         download.after(share);
       }
       feedback.textContent = 'PDF 已生成，可以下载到本机。';
-    } catch {
+    } catch (error) {
       if (signal.aborted) return;
-      feedback.textContent = 'PDF 生成失败，请重试，或返回攻略下载标准版 PDF。';
+      feedback.textContent = error instanceof OfflineFailure
+        ? `本机 PDF 资源未就绪 · ${failureLabels[error.reason]}。联网后重试，或返回首页补充离线包。`
+        : 'PDF 生成失败。可检查离线包，重新打开预览后重试。';
       print.disabled = false;
     }
   }

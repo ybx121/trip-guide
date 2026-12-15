@@ -17,3 +17,7 @@ declare module 'virtual:trip-guide' {
   const trips: import('./content/types').CompiledTrip[];
   export default trips;
 }
+declare module 'virtual:offline-resources' {
+  const manifest: import('./offline/resources').ResourceManifest;
+  export default manifest;
+}

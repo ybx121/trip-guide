@@ -1,5 +1,6 @@
 export const packPrefix = (scope: string) => `trip-guide-pack-v1:${scope}:`;
 export const packCache = (scope: string, trip: string) => packPrefix(scope) + trip;
+export const markerUrl = (scope: URL) => new URL('__offline_pack__', scope).href;
 
 export function isPackAsset(url: URL, scope: URL) {
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return false;

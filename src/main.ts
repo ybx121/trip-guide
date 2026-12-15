@@ -35,7 +35,11 @@ if (testSite && !testLocationValid()) {
 const environmentNotice = authSandbox ? element('p', 'auth-environment', environmentLabel) : undefined;
 if (environmentNotice) root.before(environmentNotice);
 if (testSite) document.documentElement.dataset.testSite = 'true';
-const openHomeSettings = () => showDialog(settingsPanel());
+const openHomeSettings = () => {
+  const lifetime = new AbortController();
+  const dialog = showDialog(settingsPanel(lifetime.signal));
+  dialog.addEventListener('close', () => lifetime.abort(), { once: true });
+};
 document.documentElement.toggleAttribute('data-apple-standalone', appleStandalone());
 const positions = new Map<string, number>();
 let currentKey = '';

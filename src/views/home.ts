@@ -1,6 +1,6 @@
 import type { CompiledTrip } from '../content/types';
 import { tripRoute } from '../router';
-import { offlinePackControls } from '../ui/offline';
+import { offlineHomeStatus, offlinePackControls } from '../ui/offline';
 import { anchor, element, setImage } from '../ui/dom';
 
 const rank = { ongoing: 0, upcoming: 1, planning: 2, past: 3 };
@@ -77,7 +77,7 @@ export function renderHome(trips: CompiledTrip[], settings: () => void, signal: 
     if (offline) item.append(offline);
     grid.append(item);
   }
-  home.append(header, grid);
+  home.append(header, offlineHomeStatus(settings, signal), grid);
   const credits = trips.flatMap(({ meta, cover }) =>
     cover && meta.coverCredit ? [{ name: meta.name, ...meta.coverCredit }] : []);
   if (credits.length) {

@@ -8,8 +8,16 @@ import { validateAuthConfig } from '../src/auth/config';
 import { testConfig, testOrigin } from '../src/auth/test-site';
 import settings from '../cloudflare/web-test.json';
 
-const login = process.argv[2] === '--auth';
-const mode = login ? 'web-test-auth' : 'web-test';
+const args = process.argv.slice(2);
+const login = args.length === 1 && args[0] === '--auth';
+const candidate = args.length === 2 && args[0] === '--candidate-origin' ? args[1] : undefined;
+assert(!args.length || login || candidate, '参数须为 --auth 或 --candidate-origin <HTTPS 来源>');
+if (candidate) {
+  const url = new URL(candidate);
+  assert(url.protocol === 'https:' && url.origin === candidate && url.origin !== testOrigin &&
+    url.origin !== 'https://ybx121.github.io', '候选站需提供独立 HTTPS 来源，不带路径、参数或末尾斜杠');
+}
+const mode = candidate ? 'web-test-candidate' : login ? 'web-test-auth' : 'web-test';
 const workspace = resolve('.local-build');
 const target = join(workspace, mode);
 const config = validateAuthConfig(testConfig, testOrigin);
@@ -25,7 +33,7 @@ const outDir = join(root, 'trip-guide');
 const fonts = ['kai', 'song'].flatMap(font => ['-regular.woff2', '-bold.woff2', '-OFL.txt'].map(file => font + file));
 const icons = { 'icon-192.png': 192, 'icon-512.png': 512, 'maskable-512.png': 512, 'apple-touch-icon.png': 180 };
 const allowed = new Set([
-  'index.html', 'manifest.webmanifest', 'sw.js',
+  'index.html', 'manifest.webmanifest', 'offline-resources.json', 'sw.js',
   ...fonts.map(file => 'fonts/' + file), ...Object.keys(icons).map(file => 'icons/' + file),
 ]);
 
@@ -90,7 +98,9 @@ async function checkPackage() {
 
 try {
   await preparePublic();
-  await build({ mode, publicDir, build: { outDir }, logLevel: 'warn' });
+  await build({ mode, publicDir, build: { outDir }, logLevel: 'warn', define: candidate ? {
+    __TRIP_GUIDE_CANDIDATE_ORIGIN__: JSON.stringify(candidate),
+  } : undefined });
   await writeFile(join(root, '_headers'), headers);
   await checkPackage();
   await rm(target, { recursive: true, force: true });

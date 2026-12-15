@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname, join, resolve } from 'node:path';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { chromium, webkit, type Page } from 'playwright';
+import { build } from 'vite';
 import settings from '../cloudflare/web-test.json';
 import { githubAuthorizeUrl } from '../src/auth/config';
 import { testConfig as cfg } from '../src/auth/test-site';
@@ -94,6 +97,62 @@ async function settingsPanel(page: Page) {
   return page.getByRole('dialog');
 }
 
+async function checkWebKitCandidate() {
+  const stage = await mkdtemp(resolve('.local-build', 'candidate-check-'));
+  const publicDir = join(stage, 'public');
+  const outDir = join(stage, 'assets-root', 'trip-guide');
+  const requested = new Set<string>();
+  const contentTypes: Record<string, string> = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css',
+    '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+  const server = createServer((request, response) => {
+    const url = new URL(request.url!, 'http://127.0.0.1');
+    if (!url.pathname.startsWith('/trip-guide/')) { response.writeHead(404).end(); return; }
+    const file = url.pathname.slice('/trip-guide/'.length) || 'index.html';
+    requested.add(file);
+    void readFile(join(outDir, file)).then(body => response.writeHead(200, {
+      'content-type': contentTypes[extname(file)] ?? 'application/json', 'cache-control': 'no-store',
+    }).end(body), () => response.writeHead(404).end());
+  });
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const base = origin + '/trip-guide/';
+  try {
+    await mkdir(publicDir);
+    // Reuse the checked test package's distinct icon set and public fonts. Loopback is a secure context.
+    const checked = resolve('.local-build/web-test/trip-guide');
+    for (const directory of ['icons', 'fonts']) await cp(join(checked, directory), join(publicDir, directory), { recursive: true });
+    await build({ mode: 'web-test-candidate', define: { __TRIP_GUIDE_CANDIDATE_ORIGIN__: JSON.stringify(origin) },
+      publicDir, build: { outDir }, logLevel: 'error' });
+    const context = await webkit.launchPersistentContext(join(stage, 'profile'));
+    try {
+      const page = context.pages()[0] ?? await context.newPage();
+      await page.goto(base);
+      await page.getByText('测试环境 · 仅用合成资料', { exact: true }).waitFor();
+      await page.getByText('基础阅读已就绪', { exact: true }).waitFor();
+      const pack = page.locator('.offline-pack').filter({ has: page.locator('#offline-pack-size-jeju') });
+      assert.equal(await pack.getByLabel('包含标准 PDF').count(), 0);
+      await pack.getByRole('button', { name: '下载离线包' }).click();
+      await pack.getByText('✓ 已离线').waitFor();
+      await context.setOffline(true);
+      await page.close();
+      const reopened = await context.newPage();
+      await reopened.goto(base);
+      await reopened.getByText('✓ 已离线').waitFor();
+      assert.equal(requested.has('pdf-manifest.json'), false);
+      await context.setOffline(false);
+      const wrongPage = await context.newPage();
+      await wrongPage.goto(base.replace('127.0.0.1', 'localhost'));
+      await wrongPage.getByText(/测试站地址不匹配/).waitFor();
+      assert.equal(await wrongPage.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
+      console.log('WebKit 静态候选包安装、真实缓存、断网重开、省略 PDF 目录及错误来源拒绝通过。');
+    } finally { await context.close(); }
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>(done => server.close(() => done()));
+    await rm(stage, { recursive: true, force: true });
+  }
+}
+
 const closed = site(false), opened = site(true);
 const worker = await localWorker();
 try {
@@ -105,6 +164,7 @@ try {
   console.log('正式构建、两套静态测试包、资源类型、规范路径、缺失资源和 API 404 通过。');
   await checkOffline(closed, false);
   await checkOffline(opened, true);
+  await checkWebKitCandidate();
   await worker.migrate();
 
   for (const engine of [chromium, webkit]) {
