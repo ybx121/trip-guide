@@ -62,7 +62,9 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 ## 2. v0.6.0 第二阶段步骤② · 静态测试站
 
-**2026-12-15 现场反馈**　iPad 和 Windows 在同一网络能打开正式站，打开原 Workers 测试站时浏览器报连接错误。此前 iPad 通过日本 VPN 可以打开原测试站。具体失败环节待确认。
+**2026-12-15 首轮真机结果**　用户确认 iPad 和 Windows 均通过 Pages 修复版的下载和断网测试，覆盖基础阅读就绪、济州岛离线包下载、断网重开、七章阅读、图片与字体、清单和记账保存、本机 PDF 生成。
+
+**原入口对照**　同一网络下，两台设备可以打开正式站，访问原 Workers 测试站时浏览器报连接错误。此前 iPad 通过日本 VPN 可以打开原测试站。保留这次失败记录，具体失败环节待确认。
 
 | 测试入口 | 首页「⚙ 设置 → 离线与存储」中的构建 | 本轮用途 |
 | --- | --- | --- |
@@ -108,8 +110,8 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 | 设备 | 日期、系统和浏览器 | 清单项／原消费笔数 | 初始待上传 `N` | 断网重开后待上传 | 恢复联网后待上传 | 结果、未通过编号或截图 |
 | --- | --- | --- | ---: | ---: | ---: | --- |
-| iPad · 主屏幕应用 |  |  |  |  |  | 2026-12-15 访问检查。国内直连失败，日本 VPN 可打开。主屏幕应用及离线验收待做。 |
-| Windows · Edge 或 Chrome |  |  |  |  |  |  |
+| iPad · 主屏幕应用 | 2026-12-15 |  |  |  |  | Pages 首轮通过，用户确认 |
+| Windows · Edge 或 Chrome | 2026-12-15 |  |  |  |  | Pages 首轮通过，用户确认 |
 | iPhone · 主屏幕应用 |  |  |  |  |  |  |
 | Mac · Safari 网页 App |  |  |  |  |  |  |
 | Android · Chrome 网页 App |  |  |  |  |  |  |
@@ -118,7 +120,9 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 ### 离线修复与直连复测
 
-第一轮先做 [iPad 同网对照](../fix/trip-guide-offline-test-plan-v0.1.0.md#access)和 [Windows 网络取样](../fix/trip-guide-offline-test-plan-v0.1.0.md#windows)。核对修复构建后，再按[主屏幕断网步骤](../fix/trip-guide-offline-test-plan-v0.1.0.md#ipad)复测。每次失败保留一份[现场记录](../fix/trip-guide-offline-test-plan-v0.1.0.md#report)。
+首轮通过后，保留两台设备的安装和数据，继续做[多网络、多设备复测](../fix/trip-guide-offline-test-plan-v0.1.0.md#matrix)和[更新与回退演练](../fix/trip-guide-offline-test-plan-v0.1.0.md#update)。逐次耗时、待上传计数和浏览器版本尚未提供。正式站发布后，仍需用原 iPad Safari 配置复核离线初始化。
+
+复测时可查阅 [iPad 同网对照](../fix/trip-guide-offline-test-plan-v0.1.0.md#access)、[Windows 网络取样](../fix/trip-guide-offline-test-plan-v0.1.0.md#windows)和[主屏幕断网步骤](../fix/trip-guide-offline-test-plan-v0.1.0.md#ipad)。每次失败保留一份[现场记录](../fix/trip-guide-offline-test-plan-v0.1.0.md#report)。
 
 收到离线修复测试链接后，核对「设置 → 离线与存储」的构建标识。分别记录首页可读、基础阅读就绪和济州岛完整包下载用时。基础阅读就绪后，可单独断网验证章节文字。完整包下载后再关闭并重开，验证图片、字体和本机 PDF。正式站勾选「包含标准 PDF」后，另测目录及文件的断网读取。离线准备超过 30 秒时记录阶段及缺项，使用「重新检查」复核接管状态。
 
