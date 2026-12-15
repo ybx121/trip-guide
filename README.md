@@ -1,6 +1,9 @@
 # Trip Guide · 旅行指南
 
-**[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)**
+- **[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)**
+- **[打开旅行指南（静态测试版）](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/)** · v0.6.0 第二阶段步骤② · 仅用合成资料
+
+设备安装步骤、通过条件和结果记录见[真机验收清单](docs/manual-acceptance-checklist.md#static-test-site)。
 
 在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。当前工作区已完成 [v0.6.0 第二阶段本地身份验证开发](docs/releases/v0.6.0-auth-phase-2-local.md)。
 
@@ -27,7 +30,7 @@ npm run dev -- --host
 
 使用 Node.js 22.19 或更新版本及 Playwright Chromium、WebKit。运行 `npm run test:phase2` 可检查正式构建、两种测试构建、Workers 入口和 D1 本地持久化。测试只用合成资料和本地 GitHub 替身，无需云端凭据。
 
-`npm run build:web-test` 生成关闭登录的静态测试包。`npm run build:web-test:auth` 单独生成身份联调候选包。两个包都要求固定测试来源，均未部署。手动演示继续使用上方回环预览。详见[构建和复测记录](docs/releases/v0.6.0-auth-phase-2-local.md#verification)。
+`npm run build:web-test` 生成关闭登录的静态测试包。步骤②真机验收使用页首的静态测试版。`npm run build:web-test:auth` 单独生成身份联调候选包。两个包都要求固定测试来源。本机身份验证演示使用上方回环预览。详见[构建和复测记录](docs/releases/v0.6.0-auth-phase-2-local.md#verification)。
 
 ## 本机资料升级
 
