@@ -91,6 +91,11 @@ try {
   assert.equal(session.environment, 'test');
   await api.restart();
   assert.equal((await device(session)).status, 200);
+  const deviceHeaders = { Authorization: 'Bearer ' + session.access, 'X-Trip-Environment': 'test' };
+  const devices = cfg.apiOrigin + '/v1/devices';
+  assert.equal((await api.fetch(devices, 'GET', deviceHeaders)).status, 403);
+  assert.equal((await api.fetch(devices, 'GET', { ...deviceHeaders, 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+  assert.equal((await api.fetch(devices, 'GET', { ...deviceHeaders, 'Sec-Fetch-Site': 'same-origin' })).status, 200);
   const rotations = await Promise.all([renew(session), renew(session)]);
   assert.deepEqual(rotations.map(r => r.status).sort(), [200, 401]);
   const rotated = await rotations.find(r => r.status === 200)!.json() as Grant;

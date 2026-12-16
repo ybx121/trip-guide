@@ -1,0 +1,11 @@
+{
+  "name": "trip-guide-test-ybx121",
+  "pages_build_output_dir": "../../.local-build/pages-test",
+  "compatibility_date": "2026-12-15",
+  "env": {
+    "production": {
+      "services": [{ "binding": "AUTH_TEST", "service": "trip-guide-sync-test" }]
+    },
+    "preview": { "services": [] }
+  }
+}

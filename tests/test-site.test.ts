@@ -5,23 +5,87 @@ import { testConfig, testOrigin } from '../src/auth/test-site';
 import { authorizationUrl, random } from '../server/auth/github';
 import worker from '../server/worker';
 import api from '../cloudflare/auth-test.json';
-import site from '../cloudflare/web-test.json';
+import site from '../cloudflare/pages-test/wrangler.json';
+import routes from '../cloudflare/pages-test/_routes.json';
+import { onRequest } from '../server/pages-test';
 
 describe('独立测试站的构建与身份边界', () => {
-  it('固定静态站、后端和回调，测试站无服务端绑定，两种服务均无预览入口', () => {
+  it('测试 Pages 只有固定站点绑定独立测试 Worker，没有预览绑定、数据库或公网上游', () => {
     expect(validateAuthConfig(testConfig, testOrigin)).toEqual(testConfig);
-    expect(testConfig.appOrigin).toBe('https://' + site.name + '.ybx121.workers.dev');
-    expect(testConfig.apiOrigin).toBe('https://' + api.name + '.ybx121.workers.dev');
-    expect(site).not.toHaveProperty('main');
+    expect(testOrigin).toBe('https://trip-guide-test-ybx121.pages.dev');
+    expect(testConfig.appOrigin).toBe('https://' + site.name + '.pages.dev');
+    expect(testConfig.apiOrigin).toBe(testOrigin);
+    expect(site.pages_build_output_dir).toBe('../../.local-build/pages-test');
+    expect(site).not.toHaveProperty('services');
     expect(site).not.toHaveProperty('vars');
     expect(site).not.toHaveProperty('d1_databases');
-    expect(site.assets.directory).toBe('../.local-build/web-test');
-    expect(site.preview_urls || api.preview_urls).toBe(false);
+    expect(api.name).toBe('trip-guide-sync-test');
+    expect(site.env).toEqual({
+      production: { services: [{ binding: 'AUTH_TEST', service: api.name }] },
+      preview: { services: [] },
+    });
+    expect(routes).toEqual({ version: 1, include: ['/health', '/v1/auth/start'], exclude: [] });
+    expect(api.workers_dev).toBe(false);
+    expect(api.preview_urls).toBe(false);
+    expect(api).not.toHaveProperty('d1_databases');
     expect(api.vars).toEqual({
       APP_ENV: 'test', APP_ORIGIN: testOrigin, APP_RETURN_URL: testConfig.appReturnUrl,
       GITHUB_CLIENT_ID: testConfig.clientId, GITHUB_REDIRECT_URI: testConfig.redirectUri,
       GITHUB_ALLOWED_USER_ID: String(testConfig.owner), AUTH_ENABLED: 'false',
     });
+  });
+
+  it('仅转发探测请求，正式来源、错误环境和未开放的路径均不触达服务绑定', async () => {
+    const seen: Request[] = [];
+    const env = { AUTH_TEST: { fetch(input: Request) {
+      seen.push(input);
+      return worker.fetch(input, api.vars);
+    } } };
+    const run = (url: string, init?: RequestInit) => onRequest({ request: new Request(url, init), env });
+    const health = testOrigin + '/health', start = testOrigin + '/v1/auth/start';
+    const headers = { Origin: testOrigin, 'X-Trip-Environment': 'test' };
+    expect(await (await run(health)).json()).toEqual({ ok: true });
+    const closed = await run(start, { method: 'POST', body: 'ignored', headers: {
+      ...headers, Authorization: 'Bearer ignored', Cookie: 'ignored=1',
+    } });
+    expect(closed.status).toBe(503);
+    expect(await closed.json()).toEqual({ error: 'auth_unavailable' });
+    expect(seen[1].body).toBeNull();
+    expect(Object.fromEntries(seen[1].headers)).toEqual({ origin: testOrigin, 'x-trip-environment': 'test' });
+
+    for (const origin of ['https://ybx121.github.io', 'https://preview.trip-guide-test-ybx121.pages.dev',
+      'https://trip-guide-web-test.ybx121.workers.dev', 'https://trip-guide-sync-test.ybx121.workers.dev']) {
+      expect((await run(origin + '/health')).status).toBe(403);
+      expect((await run(start, { method: 'POST', headers: { ...headers, Origin: origin } })).status).toBe(403);
+    }
+    const invalidHeaders: HeadersInit[] = [{}, { Origin: testOrigin }, { ...headers, Origin: 'null' },
+      { ...headers, 'X-Trip-Environment': 'production' }];
+    for (const invalid of invalidHeaders) {
+      expect((await run(start, { method: 'POST', headers: invalid })).status).toBe(403);
+    }
+    expect((await run(health + '?query=1')).status).toBe(400);
+    expect((await run(health, { method: 'POST' })).status).toBe(405);
+    expect((await run(testConfig.redirectUri)).status).toBe(404);
+    expect((await run(testOrigin + '/v1/devices')).status).toBe(404);
+    expect(seen).toHaveLength(2);
+  });
+
+  it('绑定缺失、抛错或意外开放登录时不会伪造健康状态或返回授权信息', async () => {
+    const request = new Request(testOrigin + '/health');
+    expect((await onRequest({ request, env: {} })).status).toBe(502);
+    expect((await onRequest({ request, env: { AUTH_TEST: {
+      async fetch() { throw new Error('unavailable'); },
+    } } })).status).toBe(502);
+    const response = await onRequest({
+      request: new Request(testOrigin + '/v1/auth/start', {
+        method: 'POST', headers: { Origin: testOrigin, 'X-Trip-Environment': 'test' },
+      }),
+      env: { AUTH_TEST: { async fetch() {
+        return Response.json({ authorizationUrl: 'invalid' }, { headers: { 'Cache-Control': 'no-store' } });
+      } } },
+    });
+    expect(response.status).toBe(502);
+    expect(await response.text()).toBe('');
   });
 
   it('未启用时只提供健康检查。不会开放认证、同步或在响应中回传临时参数', async () => {

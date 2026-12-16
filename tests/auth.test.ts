@@ -11,11 +11,11 @@ const production: AuthConfig = {
   apiOrigin: 'https://trip-guide-sync.ybx121.workers.dev', clientId: 'Ov23lifx4rjET9lYROpS', owner: ownerId,
   redirectUri: 'https://trip-guide-sync.ybx121.workers.dev' + authCallbackPath,
 };
-const testOrigin = 'https://trip-guide-web-test.ybx121.workers.dev';
+const testOrigin = 'https://trip-guide-test-ybx121.pages.dev';
 const testConfig: AuthConfig = {
   environment: 'test', appOrigin: testOrigin, appReturnUrl: testOrigin + '/trip-guide/',
-  apiOrigin: 'https://trip-guide-sync-test.ybx121.workers.dev', clientId: 'Ov23liJ8yRbTCiWHii0w', owner: ownerId,
-  redirectUri: 'https://trip-guide-sync-test.ybx121.workers.dev' + authCallbackPath,
+  apiOrigin: testOrigin, clientId: 'Ov23liJ8yRbTCiWHii0w', owner: ownerId,
+  redirectUri: testOrigin + authCallbackPath,
 };
 const installation = () => random(16);
 

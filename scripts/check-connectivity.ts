@@ -4,8 +4,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { ResourceManifest } from '../src/offline/resources';
+import { testReturn } from '../src/auth/test-site';
 
-const defaultSites = ['https://ybx121.github.io/trip-guide/', 'https://trip-guide-web-test.ybx121.workers.dev/trip-guide/'];
+const defaultSites = ['https://ybx121.github.io/trip-guide/', testReturn];
 const args = process.argv.slice(2);
 const makeProbe = args[0] === '--make-probe';
 const urls = makeProbe ? [] : args.length ? args : defaultSites;

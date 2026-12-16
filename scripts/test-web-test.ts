@@ -6,16 +6,15 @@ import { extname, join, resolve } from 'node:path';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { chromium, webkit, type Page } from 'playwright';
 import { build } from 'vite';
-import settings from '../cloudflare/web-test.json';
+import settings from '../cloudflare/pages-test/wrangler.json';
 import { githubAuthorizeUrl } from '../src/auth/config';
 import { testConfig as cfg } from '../src/auth/test-site';
 import { localWorker } from './support/local-worker';
 
 const website = cfg.appReturnUrl;
 const site = (login: boolean) => {
-  const directory = resolve('cloudflare', settings.assets.directory + (login ? '-auth' : ''));
-  const { html_handling, not_found_handling } = settings.assets;
-  assert(html_handling === 'auto-trailing-slash' && not_found_handling === 'none');
+  const directory = login ? resolve('.local-build/web-test-auth') : resolve('cloudflare/pages-test', settings.pages_build_output_dir);
+  const html_handling = 'auto-trailing-slash', not_found_handling = 'none';
   return new Miniflare({ ...convertV4MiniflareOptions({
     name: settings.name, compatibilityDate: settings.compatibility_date, host: '127.0.0.1', https: true, cf: false,
     modules: true, script: 'export default {fetch(){return new Response(null,{status:404})}}',
@@ -54,7 +53,7 @@ async function checkStatic(assets: Miniflare) {
 
 async function checkOffline(assets: Miniflare, login: boolean) {
   // Chromium resolves only this test origin, directly to the loopback workerd
-  // HTTPS listener. All other hostnames are blocked, including the API.
+  // HTTPS listener. All other hostnames are blocked. This server only serves static files.
   const { port, protocol } = await assets.ready;
   assert.equal(protocol, 'https:');
   const host = new URL(website).hostname;
@@ -119,7 +118,7 @@ async function checkWebKitCandidate() {
   try {
     await mkdir(publicDir);
     // Reuse the checked test package's distinct icon set and public fonts. Loopback is a secure context.
-    const checked = resolve('.local-build/web-test/trip-guide');
+    const checked = resolve('.local-build/pages-test/trip-guide');
     for (const directory of ['icons', 'fonts']) await cp(join(checked, directory), join(publicDir, directory), { recursive: true });
     await build({ mode: 'web-test-candidate', define: { __TRIP_GUIDE_CANDIDATE_ORIGIN__: JSON.stringify(origin) },
       publicDir, build: { outDir }, logLevel: 'error' });
@@ -204,17 +203,26 @@ try {
           const callback = worker.authorize(url.href);
           return route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(callback)})</script>` });
         }
-        if (url.origin !== cfg.appOrigin && url.origin !== cfg.apiOrigin) {
+        if (url.origin !== cfg.appOrigin) {
           unexpected.push(url.origin);
           return route.abort();
         }
-        if (url.origin === cfg.apiOrigin) {
+        const api = url.pathname.startsWith('/v1/');
+        const requestHeaders = await request.allHeaders();
+        if (api) {
           calls.push(url.pathname);
           if (url.pathname === '/v1/auth/refresh') refreshes++;
+          // Playwright intercepts before the browser adds Fetch Metadata. Only
+          // reconstruct it for the verified app frame's same-origin device GET.
+          if (url.pathname === '/v1/devices' && request.method() === 'GET') {
+            const frame = new URL(request.frame().url());
+            assert.equal(frame.origin + frame.pathname, website);
+            requestHeaders['sec-fetch-site'] ??= 'same-origin';
+          }
         }
-        const result = url.origin === cfg.appOrigin
-          ? await (login ? opened : closed).dispatchFetch(url.href, { redirect: 'manual' })
-          : await worker.fetch(url.href, request.method(), await request.allHeaders(), request.postData() ?? undefined);
+        const result = api
+          ? await worker.fetch(url.href, request.method(), requestHeaders, request.postData() ?? undefined)
+          : await (login ? opened : closed).dispatchFetch(url.href, { redirect: 'manual' });
         // Playwright routes only the first hop of an HTTP redirect. Follow
         // the actual Worker Location as a new intercepted top-level navigation.
         if (url.href.startsWith(cfg.redirectUri + '?') && result.status === 303) {

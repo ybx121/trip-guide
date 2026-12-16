@@ -10,7 +10,7 @@ const productionOrigin = 'https://ybx121.github.io';
 export const ownerId = 148679092;
 const registered = {
   production: { clientId: 'Ov23lifx4rjET9lYROpS', apiOrigin: 'https://trip-guide-sync.ybx121.workers.dev' },
-  test: { clientId: 'Ov23liJ8yRbTCiWHii0w', apiOrigin: 'https://trip-guide-sync-test.ybx121.workers.dev' },
+  test: { clientId: 'Ov23liJ8yRbTCiWHii0w', apiOrigin: testOrigin },
   mock: { clientId: 'trip-guide-local-mock', apiOrigin: mockOrigin },
 } as const;
 

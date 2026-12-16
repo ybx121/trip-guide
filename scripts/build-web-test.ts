@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import { build } from 'vite';
 import { validateAuthConfig } from '../src/auth/config';
 import { testConfig, testOrigin } from '../src/auth/test-site';
-import settings from '../cloudflare/web-test.json';
+import settings from '../cloudflare/pages-test/wrangler.json';
 
 const args = process.argv.slice(2);
 const login = args.length === 1 && args[0] === '--auth';
@@ -19,10 +19,12 @@ if (candidate) {
 }
 const mode = candidate ? 'web-test-candidate' : login ? 'web-test-auth' : 'web-test';
 const workspace = resolve('.local-build');
-const target = join(workspace, mode);
+const pages = mode === 'web-test';
+const target = join(workspace, pages ? 'pages-test' : mode);
 const config = validateAuthConfig(testConfig, testOrigin);
-assert.equal(config.appOrigin, `https://${settings.name}.ybx121.workers.dev`);
-assert.equal(resolve('cloudflare', settings.assets.directory), join(workspace, 'web-test'));
+assert.equal(config.appOrigin, `https://${settings.name}.pages.dev`);
+assert.equal(config.apiOrigin, config.appOrigin);
+assert.equal(resolve('cloudflare/pages-test', settings.pages_build_output_dir), join(workspace, 'pages-test'));
 await mkdir(workspace, { recursive: true });
 assert.equal(await realpath(workspace), workspace);
 const staging = await mkdtemp(join(workspace, 'staging-'));
@@ -62,7 +64,7 @@ const headers = `/*
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
-  Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; frame-src 'self' blob:; worker-src 'self' blob:; connect-src 'self'${login ? ' ' + config.apiOrigin : ''}
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; frame-src 'self' blob:; worker-src 'self' blob:; connect-src 'self'
   Cache-Control: no-cache
 /trip-guide/assets/*
   ! Cache-Control
@@ -73,6 +75,12 @@ async function checkPackage() {
   const paths = (await readdir(outDir, { recursive: true })).map(path => path.replaceAll('\\', '/')).sort();
   const digest = createHash('sha256').update(headers);
   let total = 1;
+  if (pages) {
+    for (const file of ['_routes.json', '404.html']) {
+      digest.update(file).update(await readFile(join(root, file)));
+      total++;
+    }
+  }
   for (const file of paths) {
     const path = join(outDir, file);
     const info = await lstat(path);
@@ -102,6 +110,10 @@ try {
     __TRIP_GUIDE_CANDIDATE_ORIGIN__: JSON.stringify(candidate),
   } : undefined });
   await writeFile(join(root, '_headers'), headers);
+  if (pages) {
+    await copyFile('cloudflare/pages-test/_routes.json', join(root, '_routes.json'));
+    await writeFile(join(root, '404.html'), '<!doctype html><meta charset="utf-8"><title>404</title><p>找不到文件</p>\n');
+  }
   await checkPackage();
   await rm(target, { recursive: true, force: true });
   await rename(root, target);
