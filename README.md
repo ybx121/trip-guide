@@ -1,7 +1,7 @@
 # Trip Guide · 旅行指南
 
 - **[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)** · v0.7.0
-- **[打开 GitHub 登录测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.8.0-beta.4，开放本人 GitHub 登录，内容同步关闭，仅用合成旅行资料
+- **[打开 GitHub 登录测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.8.0-beta.5，本人 GitHub 登录及刷新保持已验证，内容同步关闭，仅用合成旅行资料
 - [测试认证 Worker](docs/releases/v0.8.0-beta.4-github-login.md) · v0.8.0-beta.4，Cloudflare 版本 `f12a96eb`，绑定测试专用密钥及 D1 `trip-guide-data-test`，认证表结构版本 1
 - [打开原静态测试版（Workers）](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
 
@@ -9,7 +9,7 @@
 
 **已有安装**　用原来的正式版图标联网打开，看到「点击更新」后点一下。若行程提示「需补充资源」，点「重试缺失项」，等到「✓ 已离线」后再断网。正式站与测试站的资料分别保存在各自的设备和浏览器中。
 
-[跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果和[原测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)。当前测试入口已固定为 Pages，详见[真实登录验收与隔离记录](docs/releases/v0.8.0-beta.4-github-login.md)。正式版继续使用 GitHub Pages，等跨设备同步和备份恢复均验证通过后再迁移到 Cloudflare。
+[跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果和[原测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)。当前测试入口已固定为 Pages，详见[真实登录验收与隔离记录](docs/releases/v0.8.0-beta.5-github-callback.md)。正式版继续使用 GitHub Pages，等跨设备同步和备份恢复均验证通过后再迁移到 Cloudflare。
 
 ## 本地预览
 
@@ -32,11 +32,11 @@ npm run dev -- --host
 
 使用 Node.js 22.19 或更新版本及 Playwright Chromium、WebKit。运行 `npm run test:phase2` 可检查正式构建、两种测试构建、Workers 入口和 D1 本地持久化。测试只用合成资料和本地 GitHub 替身，无需云端凭据。
 
-在[测试站](https://trip-guide-test-ybx121.pages.dev/trip-guide/)的「首页 → 设置 → 个人同步」选「使用 GitHub 登录」。只认可本人账号。已安装的旧测试版先联网点「点击更新」，如提示「需补充资源」，点「重试缺失项」。详细步骤见[本人验收](docs/releases/v0.8.0-beta.4-github-login.md#acceptance)。
+在[测试站](https://trip-guide-test-ybx121.pages.dev/trip-guide/)的「首页 → 设置 → 个人同步」选「使用 GitHub 登录」。只认可本人账号。已安装的旧测试版先联网点「点击更新」，如提示「需补充资源」，点「重试缺失项」。详细步骤见[本人验收](docs/releases/v0.8.0-beta.5-github-callback.md#acceptance)。
 
 `npm run build:web-test:auth` 生成实际发布包 `.local-build/web-test-auth/`，与 [Pages Functions 配置](cloudflare/pages-test/wrangler.json)配套。`npm run build:web-test` 仍生成独立的关闭登录包 `.local-build/pages-test/`，用于回归对照。两者都不含 Worker 密钥。
 
-[健康检查](https://trip-guide-test-ybx121.pages.dev/health)只验证服务可达。`npm run check:test-link` 验证线上版本、来源限制、未登录拒绝、回调清理和同步接口关闭。已获 Cloudflare 测试资源访问权限时，`npm run check:test-d1` 只读验证认证表及环境标记。登录开放期间禁用 `--exercise` 写入演练。详见[验证及回退步骤](docs/releases/v0.8.0-beta.4-github-login.md#verify)。
+[健康检查](https://trip-guide-test-ybx121.pages.dev/health)只验证服务可达。`npm run check:test-link` 验证线上版本、来源限制、未登录拒绝、回调清理和同步接口关闭。已获 Cloudflare 测试资源访问权限时，`npm run check:test-d1` 只读验证认证表及环境标记。登录开放期间禁用 `--exercise` 写入演练。详见[验证及回退步骤](docs/releases/v0.8.0-beta.5-github-callback.md#verify)。
 
 ## 本机资料升级
 
@@ -96,6 +96,7 @@ npm run preview
 
 ## 版本记录
 
+- 2026-12-17 · [v0.8.0-beta.5 测试站回调修复](docs/releases/v0.8.0-beta.5-github-callback.md) · Pages 校验 GitHub 签发方。首台设备真实登录及刷新续期通过，沿用测试 Worker v0.8.0-beta.4，内容同步关闭。[构建清单](https://bc71e2bb.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `33fd5ec0ccf74ded`
 - 2026-12-17 · [v0.8.0-beta.4 真实 GitHub 登录验收](docs/releases/v0.8.0-beta.4-github-login.md) · 测试 Pages 与 Worker 仅开放本人登录和设备会话管理，内容同步关闭。[构建清单](https://068849d2.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `f86142bffe7dd8cc`
 - 2026-12-17 · [v0.8.0-beta.3 测试 Pages 认证转发](docs/releases/v0.8.0-beta.3-pages-oauth.md) · 测试 Worker 已部署两项密钥。Pages 接入认证、设备管理和回调路径，两个登录开关均关闭。[测试构建清单](https://2b3e30b4.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `073d28f7375d0124`
 - 2026-12-17 · [v0.8.0-beta.2 测试认证 Worker](docs/releases/v0.8.0-beta.2-auth-d1.md) · 独立 D1 已验证跨连接持久化、重放撤销与环境隔离。沿用 Pages v0.8.0-beta.1，登录关闭。
