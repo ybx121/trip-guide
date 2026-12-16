@@ -10,19 +10,19 @@ const timestamp = z.iso.datetime({ offset: true });
 const id = z.string().check(z.regex(/^[a-zA-Z0-9_#-]{1,200}$/));
 const currency = z.string().check(z.refine(isCurrency));
 const rate = z.number().check(z.positive());
-const amount = z.int().check(z.positive());
 const memberSchema = z.object({
   id, name: z.string().check(z.trim(), z.minLength(1), z.maxLength(40)), color: z.enum(memberColors),
   me: z.optional(z.literal(true)), archived: z.optional(z.boolean()), updatedAt: z.optional(timestamp),
 });
 const expenseSchema = z.object({
   id, ts: timestamp, type: z.literal('expense'), day: z.optional(id),
-  amount, currency, fx: rate, cat: z.enum(categories), method: z.enum(paymentNamesKeys()),
+  amount: z.int().check(z.gte(0)), hundredths: z.optional(z.int().check(z.gte(1), z.lte(99))),
+  currency, fx: rate, cat: z.enum(categories), method: z.enum(paymentNamesKeys()),
   note: z.optional(z.string().check(z.maxLength(500))), anchor: z.optional(id), budget: z.optional(id),
   payer: id, participants: z.array(id).check(z.minLength(1)), updatedAt: timestamp,
 });
 const settlementSchema = z.object({
-  id, ts: timestamp, type: z.literal('settlement'), amount, currency: z.literal('CNY'), fx: z.literal(1),
+  id, ts: timestamp, type: z.literal('settlement'), amount: z.int().check(z.positive()), currency: z.literal('CNY'), fx: z.literal(1),
   from: id, to: id,
 });
 const settingsSchema = z.object({
@@ -30,7 +30,7 @@ const settingsSchema = z.object({
   alwaysShow: z.optional(z.boolean()), updatedAt: z.optional(timestamp),
 });
 const ledgerSchema = z.object({
-  schema: z.literal(1), trip: id, settings: settingsSchema, members: z.array(memberSchema),
+  schema: z.literal([1, 2]), trip: id, settings: settingsSchema, members: z.array(memberSchema),
   entries: z.array(z.discriminatedUnion('type', [expenseSchema, settlementSchema])),
   deleted: z.array(id), deletedMembers: z.optional(z.array(id)),
 });
@@ -65,6 +65,9 @@ export function parseLedger(value: unknown, trip: string): Ledger {
     if (entry.type === 'settlement') {
       if (entry.from === entry.to) throw new Error('转账双方需要是不同成员');
     } else {
+      if (!entry.amount && !entry.hundredths) throw new Error('支出金额必须大于零');
+      // Older clients must reject a fractional ledger instead of silently stripping hundredths.
+      if (entry.hundredths) data.schema = 2;
       if (new Set(entry.participants).size !== entry.participants.length) throw new Error('参与人不可重复');
       if (entry.currency === 'CNY' && entry.fx !== 1) throw new Error('CNY 的汇率应为 1');
       expenseHome(entry);
@@ -73,8 +76,8 @@ export function parseLedger(value: unknown, trip: string): Ledger {
   return data;
 }
 
-export function expenseHome(entry: Pick<Expense, 'amount' | 'currency' | 'fx'>) {
-  return convertMinor(entry.amount, entry.currency, 'CNY', entry.fx);
+export function expenseHome(entry: Pick<Expense, 'amount' | 'hundredths' | 'currency' | 'fx'>) {
+  return convertMinor(entry.amount, entry.currency, 'CNY', entry.fx, entry.hundredths);
 }
 
 export function referencedMembers(entries: Ledger['entries']) {
@@ -109,7 +112,8 @@ export function mergeLedger(first: Ledger, second: Ledger): Ledger {
   if ([...used].some(id => !known.has(id))) throw new Error('备份中的记录引用了缺失的成员');
   const settings = !first.settings.updatedAt && !second.settings.updatedAt ? second.settings
     : latest(first.settings, second.settings, value => value.updatedAt);
-  return { ...first, settings, members, entries, deleted: [...deleted].sort(), deletedMembers: [...deletedMembers].sort() };
+  return { ...first, schema: second.schema === 2 ? 2 : first.schema, settings, members, entries,
+    deleted: [...deleted].sort(), deletedMembers: [...deletedMembers].sort() };
 }
 
 export type Transfer = { from: string; to: string; amount: number };

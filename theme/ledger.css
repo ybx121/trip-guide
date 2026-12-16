@@ -51,11 +51,16 @@
 .expense-amount { overflow-wrap: anywhere; font-size: clamp(1.25rem, 5vw, 2rem); font-weight: 750; font-variant-numeric: tabular-nums; }
 .expense-grid { display: grid; grid-template-columns: minmax(118px, .77fr) minmax(0, 1fr); gap: 14px; }
 .expense-keypad { align-self: start; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.expense-keypad, .expense-key { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 .expense-key, .ledger-chip {
   min-height: 44px; min-width: 0; padding: 2px 6px; border: 1px solid var(--line);
   background: var(--surface); color: var(--ink-text); border-radius: 8px; font: inherit;
 }
 .expense-key { font-size: 1.1rem; }
+.expense-point { font: 700 1.6rem/1 system-ui, sans-serif; padding-bottom: 10px; }
+.expense-thousands { grid-column: 1 / -1; }
+.expense-thousands:disabled { opacity: .45; }
+.expense-point[hidden] ~ .expense-thousands { grid-area: 4 / 1; }
 .ledger-chip { font-size: .88rem; }
 .ledger-chip:is([aria-pressed=true], :has(input:checked)) { border-color: var(--accent-2); background: color-mix(in srgb, white 86%, var(--accent-2)); }
 .expense-attributes { display: grid; gap: 8px; }

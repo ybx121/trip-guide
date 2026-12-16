@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
-import { chromium, webkit, type Page } from 'playwright';
+import { chromium, webkit, type Browser, type Page } from 'playwright';
 import { build } from 'vite';
 import { packCache, markerUrl } from '../src/offline/cache';
 import { downloadHeader, legacyCore, sharedCache, type ResourceManifest } from '../src/offline/resources';
@@ -52,6 +52,49 @@ const ready = (page: Page) => page.getByText('基础阅读已就绪', { exact: t
 const installed = (page: Page, id = 'jeju') => pack(page, id).getByText('✓ 已离线', { exact: true }).waitFor({ timeout: 45_000 });
 const home = (page: Page) => page.goto(base, { waitUntil: 'domcontentloaded' });
 
+async function checkExpenseKeypad(browser: Browser) {
+  const page = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 820, height: 1180 } });
+  page.setDefaultTimeout(10_000);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  const dialog = page.getByRole('dialog');
+  const key = (name: string) => dialog.getByRole('button', { name, exact: true });
+  const currency = dialog.getByRole('combobox', { name: '币种' });
+  const amount = dialog.getByLabel('金额', { exact: true });
+  for (const [trip, code] of [['jeju', 'KRW'], ['japan', 'JPY']]) {
+    await page.goto(base + `#/${trip}/ledger?v=entries`);
+    await page.getByRole('button', { name: /记一笔/ }).tap();
+    assert.equal(await currency.inputValue(), code);
+    assert.equal(await key('.').evaluate(node => getComputedStyle(node).touchAction), 'manipulation');
+    const scale = await page.evaluate(() => visualViewport?.scale);
+    const box = await key('1').boundingBox();
+    assert(box);
+    for (let i = 0; i < 3; i++) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    for (const name of ['000', '.', '.', '0', '5', '9']) await key(name).tap();
+    assert.equal(await amount.textContent(), code + ' 111,000.05');
+    assert(await key('000').isDisabled());
+    assert.equal(await page.evaluate(() => visualViewport?.scale), scale);
+    await currency.selectOption('CNY');
+    assert(await key('000').isHidden());
+    for (const name of ['.', '2']) await key(name).tap();
+    assert.equal(await amount.textContent(), 'CNY 0.2');
+    await currency.selectOption(code);
+    assert.equal(await amount.textContent(), code + ' 111,000.05');
+    await dialog.getByRole('textbox', { name: /折合 CNY/ }).fill('0.0052');
+    await key('保存').tap();
+    await dialog.waitFor({ state: 'hidden' });
+    await page.reload();
+    const row = page.locator('.ledger-entry');
+    await row.getByText(/577\.20.*111,000\.05/).waitFor();
+    await row.getByRole('button', { name: '编辑' }).tap();
+    assert.equal(await amount.textContent(), code + ' 111,000.05');
+    for (const name of ['退格', '9']) await key(name).tap();
+    await key('保存').tap();
+    await row.getByText(/111,000\.09/).waitFor();
+  }
+  await page.close();
+  console.log(browser.browserType().name(), '金额键盘连续点按、币种切换、韩元和日元小数保存及编辑通过。');
+}
+
 try {
   await build({ logLevel: 'error', build: { outDir: nextRoot }, plugins: [{ name: 'isolated-offline-test-build', enforce: 'pre',
     transform(code, id) { if (id.endsWith('/src/main.ts')) return code + '\ndocument.documentElement.dataset.offlineTestBuild = "updated";\n'; },
@@ -63,6 +106,7 @@ try {
     downloads.clear();
     const browser = await engine.launch();
     try {
+      await checkExpenseKeypad(browser);
       const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
       await context.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); });
       const page = await context.newPage();

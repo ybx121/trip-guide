@@ -179,6 +179,31 @@ it('预览历史备份时跳过笔迹，合并账本和清单可重试且只排�
   expect((await previewTripFile(trip, file(backup))).reviews).toBe(0);
 });
 
+it('旧整数账本加入小数后，待上传记录、备份、合并与编辑均保留原币金额', async () => {
+  const trip = fixture('fractional-expenses');
+  const old = expense('e_old');
+  await importLedger(trip, { ...emptyLedger(trip), entries: [old] });
+  expect((await readLedger(trip)).schema).toBe(1);
+  const next = expense('e_new', { amount: 0, hundredths: 5, currency: 'JPY', fx: .05 });
+  await saveExpense(trip, next);
+  const view = await readLocalTrip(trip);
+  expect(view.ledger).toMatchObject({ schema: 2, entries: [old, { amount: 0, hundredths: 5 }] });
+  expect((await readPending(trip.id)).at(-1)?.changes).toMatchObject([
+    { record: 'ledger/entry/e_new', after: { deleted: false, value: { amount: 0, hundredths: 5 } } },
+  ]);
+  const backup = makeTripBackup(view);
+  const other = fixture('fractional-restored');
+  await saveExpense(other, expense('e_local'));
+  const restore = file({ ...backup, trip: other.id, ledger: { ...backup.ledger, trip: other.id } });
+  const imported = await (await previewTripFile(other, restore)).commit();
+  expect(imported.ledger).toMatchObject({ schema: 2, entries: [{ id: 'e_local' }, ...view.ledger.entries] });
+  expect(await previewTripFile(other, restore)).toMatchObject({ added: 0, reviews: 0 });
+  const original = imported.ledger.entries[2];
+  if (original.type !== 'expense') throw new Error('fixture');
+  await saveExpense(other, { ...original, amount: 12, hundredths: 34 }, original);
+  expect((await readLedger(other)).entries[2]).toMatchObject({ amount: 12, hundredths: 34 });
+});
+
 it('合并 20 笔和 10 笔账本（3 笔重叠），同 ID 分歧不改金额，旧文件不能复活删除项', async () => {
   const trip = fixture('merge-twenty-seven');
   const first = { ...emptyLedger(trip), entries: Array.from({ length: 20 }, (_, i) => expense('e_' + i)) };

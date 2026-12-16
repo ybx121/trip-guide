@@ -143,7 +143,7 @@ export function connectLedger(trip: CompiledTrip, main: HTMLElement, current: Le
         const row = element('div', 'ledger-entry');
         const label = element('div', 'ledger-entry-label');
         const amount = entry.currency === 'CNY' ? cny(entry.amount)
-          : `${cny(expenseHome(entry))} · ${minorMoney(entry.amount, entry.currency)}`;
+          : `${cny(expenseHome(entry))} · ${minorMoney(entry.amount, entry.currency, entry.hundredths)}`;
         const title = element('div', 'ledger-row');
         title.append(element('strong', '', entry.note || categoryNames[entry.cat]), element('span', 'ledger-amount', amount));
         const timestamp = new Intl.DateTimeFormat('zh-CN', {
