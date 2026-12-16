@@ -9,6 +9,7 @@ import { build } from 'vite';
 import settings from '../cloudflare/pages-test/wrangler.json';
 import { githubAuthorizeUrl } from '../src/auth/config';
 import { testConfig as cfg } from '../src/auth/test-site';
+import { onRequest } from '../server/pages-test';
 import { localWorker } from './support/local-worker';
 
 const website = cfg.appReturnUrl;
@@ -221,7 +222,21 @@ try {
           }
         }
         const result = api
-          ? await worker.fetch(url.href, request.method(), requestHeaders, request.postData() ?? undefined)
+          ? await onRequest({
+            request: new Request(url.href, {
+              method: request.method(), headers: requestHeaders, body: request.postData() ?? undefined,
+            }),
+            env: {
+              AUTH_PROXY_ENABLED: String(login),
+              AUTH_TEST: { async fetch(input) {
+                const upstream = await worker.fetch(input.url, input.method, Object.fromEntries(input.headers),
+                  input.body ? await input.text() : undefined);
+                return new Response(await upstream.arrayBuffer(), {
+                  status: upstream.status, headers: Object.fromEntries(upstream.headers),
+                });
+              } },
+            },
+          })
           : await (login ? opened : closed).dispatchFetch(url.href, { redirect: 'manual' });
         // Playwright routes only the first hop of an HTTP redirect. Follow
         // the actual Worker Location as a new intercepted top-level navigation.
@@ -313,7 +328,7 @@ try {
       assert(calls.every(path => path.startsWith('/v1/auth/') || path === '/v1/devices'));
       assert.deepEqual(unexpected, []);
       assert.deepEqual(errors, []);
-      console.log(engine.name(), '静态版切换、双登录、存储隔离、多标签续期、丢失回执和回退通过。');
+      console.log(engine.name(), '通过 Pages 转发的静态版切换、双登录、存储隔离、多标签续期、丢失回执和回退通过。');
     } finally { await browser.close(); }
   }
 } finally {

@@ -1,5 +1,15 @@
 {
   "version": 1,
-  "include": ["/health", "/v1/auth/start"],
+  "include": [
+    "/health",
+    "/v1/auth/start",
+    "/v1/auth/cancel",
+    "/v1/auth/finish",
+    "/v1/auth/refresh",
+    "/v1/auth/logout",
+    "/v1/auth/github/callback",
+    "/v1/devices",
+    "/v1/devices/*"
+  ],
   "exclude": []
 }

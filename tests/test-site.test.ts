@@ -21,10 +21,13 @@ describe('独立测试站的构建与身份边界', () => {
     expect(site).not.toHaveProperty('d1_databases');
     expect(api.name).toBe('trip-guide-sync-test');
     expect(site.env).toEqual({
-      production: { services: [{ binding: 'AUTH_TEST', service: api.name }] },
+      production: { vars: { AUTH_PROXY_ENABLED: 'false' }, services: [{ binding: 'AUTH_TEST', service: api.name }] },
       preview: { services: [] },
     });
-    expect(routes).toEqual({ version: 1, include: ['/health', '/v1/auth/start'], exclude: [] });
+    expect(routes).toEqual({ version: 1, include: [
+      '/health', '/v1/auth/start', '/v1/auth/cancel', '/v1/auth/finish', '/v1/auth/refresh', '/v1/auth/logout',
+      '/v1/auth/github/callback', '/v1/devices', '/v1/devices/*',
+    ], exclude: [] });
     expect(api.workers_dev).toBe(false);
     expect(api.preview_urls).toBe(false);
     expect(api.d1_databases).toEqual([{
@@ -85,8 +88,8 @@ describe('独立测试站的构建与身份边界', () => {
     }
     expect((await run(health + '?query=1')).status).toBe(400);
     expect((await run(health, { method: 'POST' })).status).toBe(405);
-    expect((await run(testConfig.redirectUri)).status).toBe(404);
-    expect((await run(testOrigin + '/v1/devices')).status).toBe(404);
+    expect((await run(testOrigin + '/v1/events')).status).toBe(404);
+    expect((await run(testOrigin + '/v1/devices')).status).toBe(403);
     expect(seen).toHaveLength(2);
   });
 
