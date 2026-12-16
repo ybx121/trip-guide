@@ -20,7 +20,7 @@ assert.equal(database_id, '95938a86-39f0-4da7-be06-372ab5955e53');
 assert.equal(worker.name, 'trip-guide-sync-test');
 assert(!worker.workers_dev && !worker.preview_urls);
 assert.equal(worker.vars.APP_ENV, 'test');
-assert.equal(worker.vars.AUTH_ENABLED, 'false');
+if (exercise) assert.equal(worker.vars.AUTH_ENABLED, 'false', '登录开放期间禁止写入验证');
 assert.equal(worker.vars.APP_ORIGIN, cfg.appOrigin);
 assert.equal(worker.vars.GITHUB_ALLOWED_USER_ID, String(cfg.owner));
 assert.equal(worker.vars.GITHUB_CLIENT_ID, cfg.clientId);
@@ -85,8 +85,8 @@ async function verify() {
         await assert.rejects(d1Auth(db, { ...cfg, ...mismatch }, mock, secret, now),
           { code: 'wrong_environment', status: 503 });
       }
-      await empty(db);
-      console.log('远程 D1 的迁移、测试环境、客户端、所有者及错配拒绝通过，业务表为空。');
+      if (worker.vars.AUTH_ENABLED === 'false') await empty(db);
+      console.log('远程 D1 迁移、测试环境、客户端、所有者及错配拒绝通过。');
       if (!exercise) return;
       started = true;
       return service.start({ mode: 'redirect', installation, challenge: digest(proof), label: 'D1 synthetic' });

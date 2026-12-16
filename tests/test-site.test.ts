@@ -15,13 +15,13 @@ describe('独立测试站的构建与身份边界', () => {
     expect(testOrigin).toBe('https://trip-guide-test-ybx121.pages.dev');
     expect(testConfig.appOrigin).toBe('https://' + site.name + '.pages.dev');
     expect(testConfig.apiOrigin).toBe(testOrigin);
-    expect(site.pages_build_output_dir).toBe('../../.local-build/pages-test');
+    expect(site.pages_build_output_dir).toBe('../../.local-build/web-test-auth');
     expect(site).not.toHaveProperty('services');
     expect(site).not.toHaveProperty('vars');
     expect(site).not.toHaveProperty('d1_databases');
     expect(api.name).toBe('trip-guide-sync-test');
     expect(site.env).toEqual({
-      production: { vars: { AUTH_PROXY_ENABLED: 'false' }, services: [{ binding: 'AUTH_TEST', service: api.name }] },
+      production: { vars: { AUTH_PROXY_ENABLED: 'true' }, services: [{ binding: 'AUTH_TEST', service: api.name }] },
       preview: { services: [] },
     });
     expect(routes).toEqual({ version: 1, include: [
@@ -30,6 +30,7 @@ describe('独立测试站的构建与身份边界', () => {
     ], exclude: [] });
     expect(api.workers_dev).toBe(false);
     expect(api.preview_urls).toBe(false);
+    expect(api.secrets.required).toEqual(['GITHUB_CLIENT_SECRET', 'SESSION_SECRET']);
     expect(api.d1_databases).toEqual([{
       binding: 'DB', database_name: 'trip-guide-data-test',
       database_id: '95938a86-39f0-4da7-be06-372ab5955e53',
@@ -38,7 +39,7 @@ describe('独立测试站的构建与身份边界', () => {
     expect(api.vars).toEqual({
       APP_ENV: 'test', APP_ORIGIN: testOrigin, APP_RETURN_URL: testConfig.appReturnUrl,
       GITHUB_CLIENT_ID: testConfig.clientId, GITHUB_REDIRECT_URI: testConfig.redirectUri,
-      GITHUB_ALLOWED_USER_ID: String(testConfig.owner), AUTH_ENABLED: 'false',
+      GITHUB_ALLOWED_USER_ID: String(testConfig.owner), AUTH_ENABLED: 'true',
     });
   });
 
@@ -47,7 +48,7 @@ describe('独立测试站的构建与身份边界', () => {
     const DB = new Proxy({} as import('@cloudflare/workers-types').D1Database, {
       get() { touched = true; throw Error('unexpected D1 access'); },
     });
-    const bindings = { ...api.vars, DB, GITHUB_CLIENT_SECRET: 'fixture-only', SESSION_SECRET: 'x'.repeat(32) };
+    const bindings = { ...api.vars, AUTH_ENABLED: 'false', DB, GITHUB_CLIENT_SECRET: 'fixture-only', SESSION_SECRET: 'x'.repeat(32) };
     const request = new Request(testOrigin + '/v1/auth/start', {
       method: 'POST', headers: { Origin: testOrigin, 'X-Trip-Environment': 'test' },
     });
@@ -111,7 +112,7 @@ describe('独立测试站的构建与身份边界', () => {
     expect(await response.text()).toBe('');
   });
 
-  it('未启用时只提供健康检查。不会开放认证、同步或在响应中回传临时参数', async () => {
+  it('缺少密钥或数据库时只提供健康检查。不会开放认证、同步或在响应中回传临时参数', async () => {
     const fetchLocal = (url: string) => worker.fetch(new Request(url), api.vars);
     expect(await (await fetchLocal(testConfig.apiOrigin + '/health')).json()).toEqual({ ok: true });
     expect((await fetchLocal('https://trip-guide-sync.ybx121.workers.dev/health')).status).toBe(403);

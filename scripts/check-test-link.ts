@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
 import { get } from 'node:https';
+import { randomBytes } from 'node:crypto';
+import worker from '../cloudflare/auth-test.json';
+import pages from '../cloudflare/pages-test/wrangler.json';
 import { testConfig, testOrigin, testReturn } from '../src/auth/test-site';
 import project from '../package.json';
 
 // Explicit online check, never part of the offline test suite. Use only
 // synthetic requests. An Origin value is just a header, never a request target.
 assert.equal(testOrigin, 'https://trip-guide-test-ybx121.pages.dev');
+const enabled = worker.vars.AUTH_ENABLED === 'true';
+assert.equal(pages.env.production.vars.AUTH_PROXY_ENABLED, String(enabled));
+assert.equal(worker.vars.APP_ENV, 'test');
+assert.equal(worker.vars.APP_ORIGIN, testOrigin);
 const valid = { Origin: testOrigin, 'X-Trip-Environment': 'test', 'Content-Type': 'application/json' };
 const production = 'https://ybx121.github.io';
 const previous = 'https://trip-guide-web-test.ybx121.workers.dev';
@@ -29,7 +36,10 @@ async function probe(path: string, expected: number, headers?: Record<string, st
     assert(!response.headers.has('access-control-allow-origin'));
     if (expected === 200 || expected === 503) {
       assert.match(response.headers.get('content-type') ?? '', /^application\/json\b/i);
-      assert.deepEqual(JSON.parse(body), expected === 200 ? { ok: true } : { error: 'auth_unavailable' });
+      const data = JSON.parse(body);
+      assert(expected === 200 ? data.ok === true : data.error === 'auth_unavailable');
+    } else if (expected === 400) {
+      assert(JSON.parse(body).error === 'invalid_request');
     } else assert.equal(body, '');
   }
   return body;
@@ -41,16 +51,19 @@ assert.equal(manifest.version, project.version);
 assert.equal(manifest.standardPdf, false);
 console.log('测试前端', manifest.version, manifest.build);
 await probe('/health', 200);
-await probe('/v1/auth/start', 503, valid);
+// Empty JSON exercises request validation without creating a login attempt.
+const invalidInput = enabled ? 400 : 503;
+const unauthenticated = enabled ? 401 : 503;
+await probe('/v1/auth/start', invalidInput, valid);
 for (const Origin of [production, previous, 'null']) await probe('/v1/auth/start', 403, { ...valid, Origin });
 await probe('/v1/auth/start', 403, { ...valid, 'X-Trip-Environment': 'production' });
 await probe('/v1/auth/start', 403, {});
-for (const action of ['cancel', 'finish', 'refresh', 'logout']) await probe('/v1/auth/' + action, 503, valid);
+for (const action of ['cancel', 'finish', 'refresh', 'logout']) await probe('/v1/auth/' + action, invalidInput, valid);
 await probe('/v1/devices', 403);
-await probe('/v1/devices', 503, { 'Sec-Fetch-Site': 'same-origin', 'X-Trip-Environment': 'test' }, 'GET');
-await probe('/v1/devices/' + 'x'.repeat(22) + '/revoke', 503, valid);
+await probe('/v1/devices', unauthenticated, { 'Sec-Fetch-Site': 'same-origin', 'X-Trip-Environment': 'test' }, 'GET');
+await probe('/v1/devices/' + 'x'.repeat(22) + '/revoke', unauthenticated, valid);
 await probe('/v1/auth/start', 405);
-await probe('/v1/events', 404);
+for (const path of ['/v1/events', '/v1/heads', '/v1/sync', '/v1/backups']) await probe(path, 404);
 
 // A browser navigates to this URL without the app's custom headers. Use
 // HTTPS directly so fetch() doesn't rewrite Sec-Fetch-Mode to cors.
@@ -77,9 +90,10 @@ async function callback(query: string, expected: number) {
   assert(nonce && h['content-security-policy']?.includes("script-src 'nonce-" + nonce + "'"));
   assert(!body.includes('synthetic-') && !body.includes(state));
 }
-const state = 's'.repeat(43);
-await callback('', 503);
-await callback('state=' + state + '&code=synthetic-code', 503);
-await callback('state=' + state + '&error=access_denied&error_description=synthetic-denied', 503);
+// No valid authorization code or user-issued state is used in these requests.
+const state = randomBytes(32).toString('base64url');
+await callback('', invalidInput);
+await callback('state=' + state + '&code=synthetic-code', invalidInput);
+await callback('state=' + state + '&error=access_denied&error_description=synthetic-denied', invalidInput);
 await callback('state=' + state + '&code=synthetic-code&code=duplicate', 400);
-console.log('登录保持关闭，来源隔离、回调清理与未开放接口检查通过。');
+console.log(enabled ? '测试认证入口已开放，非法请求被拒绝。' : '登录保持关闭。', '来源隔离、回调清理、同步与备份接口关闭检查通过。');

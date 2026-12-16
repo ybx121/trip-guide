@@ -14,7 +14,7 @@ import { localWorker } from './support/local-worker';
 
 const website = cfg.appReturnUrl;
 const site = (login: boolean) => {
-  const directory = login ? resolve('.local-build/web-test-auth') : resolve('cloudflare/pages-test', settings.pages_build_output_dir);
+  const directory = login ? resolve('cloudflare/pages-test', settings.pages_build_output_dir) : resolve('.local-build/pages-test');
   const html_handling = 'auto-trailing-slash', not_found_handling = 'none';
   return new Miniflare({ ...convertV4MiniflareOptions({
     name: settings.name, compatibilityDate: settings.compatibility_date, host: '127.0.0.1', https: true, cf: false,
@@ -227,7 +227,7 @@ try {
               method: request.method(), headers: requestHeaders, body: request.postData() ?? undefined,
             }),
             env: {
-              AUTH_PROXY_ENABLED: String(login),
+              AUTH_PROXY_ENABLED: login ? settings.env.production.vars.AUTH_PROXY_ENABLED : 'false',
               AUTH_TEST: { async fetch(input) {
                 const upstream = await worker.fetch(input.url, input.method, Object.fromEntries(input.headers),
                   input.body ? await input.text() : undefined);

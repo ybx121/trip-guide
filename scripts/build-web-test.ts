@@ -19,12 +19,18 @@ if (candidate) {
 }
 const mode = candidate ? 'web-test-candidate' : login ? 'web-test-auth' : 'web-test';
 const workspace = resolve('.local-build');
-const pages = mode === 'web-test';
-const target = join(workspace, pages ? 'pages-test' : mode);
+const pages = !candidate;
+const target = join(workspace, mode === 'web-test' ? 'pages-test' : mode);
 const config = validateAuthConfig(testConfig, testOrigin);
 assert.equal(config.appOrigin, `https://${settings.name}.pages.dev`);
 assert.equal(config.apiOrigin, config.appOrigin);
-assert.equal(resolve('cloudflare/pages-test', settings.pages_build_output_dir), join(workspace, 'pages-test'));
+const publish = resolve('cloudflare/pages-test', settings.pages_build_output_dir);
+assert.equal(publish, join(workspace, 'web-test-auth'));
+assert.equal(target === publish, login);
+if (login) {
+  assert.equal(settings.env.production.vars.AUTH_PROXY_ENABLED, 'true');
+  assert.deepEqual(settings.env.production.services, [{ binding: 'AUTH_TEST', service: 'trip-guide-sync-test' }]);
+}
 await mkdir(workspace, { recursive: true });
 assert.equal(await realpath(workspace), workspace);
 const staging = await mkdtemp(join(workspace, 'staging-'));
@@ -75,6 +81,7 @@ async function checkPackage() {
   const paths = (await readdir(outDir, { recursive: true })).map(path => path.replaceAll('\\', '/')).sort();
   const digest = createHash('sha256').update(headers);
   let total = 1;
+  let hasTestLogin = false;
   if (pages) {
     for (const file of ['_routes.json', '404.html']) {
       digest.update(file).update(await readFile(join(root, file)));
@@ -91,11 +98,13 @@ async function checkPackage() {
     digest.update(file).update('\0').update(createHash('sha256').update(bytes).digest());
     if (/\.(?:html|js|webmanifest|css)$/.test(file)) {
       const content = bytes.toString();
+      if (login && file.endsWith('.js') && content.includes(config.clientId)) hasTestLogin = true;
       if (!login) assert(!/github\.com\/login\/oauth|trip-guide-auth-test|trip-guide-sync-test\./.test(content), file);
-      assert(!/GITHUB_CLIENT_SECRET|SESSION_SECRET|fixture-only|\/mock\/github\/|trip-guide-auth-mock|127\.0\.0\.1:5174|github_pat_|BEGIN [A-Z ]*PRIVATE KEY/.test(content), '检测到禁止打包的内容 ' + file);
+      assert(!/GITHUB_CLIENT_SECRET|SESSION_SECRET|Ov23lifx4rjET9lYROpS|trip-guide-sync\.ybx121\.workers\.dev|fixture-only|\/mock\/github\/|trip-guide-auth-mock|127\.0\.0\.1:5174|github_pat_|BEGIN [A-Z ]*PRIVATE KEY/.test(content), '检测到禁止打包的内容 ' + file);
     }
     total++;
   }
+  assert.equal(hasTestLogin, login, '登录包必须包含测试客户端标识');
   assert.equal(allowed.size, 0, '测试站缺少文件');
   assert(total <= 20_000);
   const manifest = JSON.parse(await readFile(join(outDir, 'manifest.webmanifest'), 'utf8'));

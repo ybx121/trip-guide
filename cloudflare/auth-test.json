@@ -14,6 +14,7 @@
       "migrations_dir": "../server/migrations"
     }
   ],
+  "secrets": { "required": ["GITHUB_CLIENT_SECRET", "SESSION_SECRET"] },
   "vars": {
     "APP_ENV": "test",
     "APP_ORIGIN": "https://trip-guide-test-ybx121.pages.dev",
@@ -21,6 +22,6 @@
     "GITHUB_CLIENT_ID": "Ov23liJ8yRbTCiWHii0w",
     "GITHUB_REDIRECT_URI": "https://trip-guide-test-ybx121.pages.dev/v1/auth/github/callback",
     "GITHUB_ALLOWED_USER_ID": "148679092",
-    "AUTH_ENABLED": "false"
+    "AUTH_ENABLED": "true"
   }
 }
