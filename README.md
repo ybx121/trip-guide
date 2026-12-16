@@ -1,15 +1,15 @@
 # Trip Guide · 旅行指南
 
 - **[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)** · v0.7.0
-- **[打开同步链路测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.8.0-beta.1，登录和同步关闭，仅用合成资料
-- [测试认证 Worker v0.8.0-beta.2](docs/releases/v0.8.0-beta.2-auth-d1.md) · 绑定独立 D1 `trip-guide-data-test`，认证表结构版本 1
+- **[打开同步链路测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.8.0-beta.3，登录和同步关闭，仅用合成资料
+- [测试认证 Worker](docs/releases/v0.8.0-beta.3-pages-oauth.md) · v0.8.0-beta.2 代码，Cloudflare 版本 `6401f8da`，绑定测试专用密钥及 D1 `trip-guide-data-test`，认证表结构版本 1
 - [打开原静态测试版（Workers）](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
 
 在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。
 
 **已有安装**　用原来的正式版图标联网打开，看到「点击更新」后点一下。若行程提示「需补充资源」，点「重试缺失项」，等到「✓ 已离线」后再断网。正式站与测试站的资料分别保存在各自的设备和浏览器中。
 
-[跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果和[原测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)。当前测试入口已固定为 Pages，详见[独立 Worker 联通与隔离记录](docs/releases/v0.8.0-beta.1-pages-auth.md)。正式版继续使用 GitHub Pages，等跨设备同步和备份恢复均验证通过后再迁移到 Cloudflare。
+[跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果和[原测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)。当前测试入口已固定为 Pages，详见[认证转发与回调验证记录](docs/releases/v0.8.0-beta.3-pages-oauth.md)。正式版继续使用 GitHub Pages，等跨设备同步和备份恢复均验证通过后再迁移到 Cloudflare。
 
 ## 本地预览
 
@@ -34,7 +34,7 @@ npm run dev -- --host
 
 `npm run build:web-test` 生成固定来源的 Pages 测试包，目录为 `.local-build/pages-test/`。登录保持关闭。旧验收记录中的 `--candidate-origin` 只适用于当时的构建，当前固定测试站无需这个参数。构建产物与 [Pages Functions 项目](cloudflare/pages-test/) 配套发布。`npm run build:web-test:auth` 只生成供本机模拟联调的独立包，发布目录不包含该包。
 
-联网时可直接打开[测试健康检查](https://trip-guide-test-ybx121.pages.dev/health)，预期看到 `{"ok":true}`。该接口只验证 Worker 可达。运行 `npm run check:test-link` 可核对线上测试版、登录关闭及来源隔离。详见[链路复测](docs/releases/v0.8.0-beta.1-pages-auth.md#verify)。
+联网时可直接打开[测试健康检查](https://trip-guide-test-ybx121.pages.dev/health)，预期看到 `{"ok":true}`。该接口只验证 Worker 可达。运行 `npm run check:test-link` 可核对线上测试版、登录关闭及来源隔离，并检查错误回调的清理与缓存策略。详见[链路复测与回退](docs/releases/v0.8.0-beta.3-pages-oauth.md#verify)。
 
 已获 Cloudflare 测试资源访问权限时，`npm run check:test-d1` 只读检查远程测试库的迁移、环境和空表状态。加上 `-- --exercise` 会向真实测试库写入合成记录，执行后按本次安装标识清理。仅在登录关闭、业务表为空的阶段使用，详见 [D1 验证与回退](docs/releases/v0.8.0-beta.2-auth-d1.md#verify)。
 
@@ -96,6 +96,7 @@ npm run preview
 
 ## 版本记录
 
+- 2026-12-17 · [v0.8.0-beta.3 测试 Pages 认证转发](docs/releases/v0.8.0-beta.3-pages-oauth.md) · 测试 Worker 已部署两项密钥。Pages 接入认证、设备管理和回调路径，两个登录开关均关闭。[测试构建清单](https://2b3e30b4.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `073d28f7375d0124`
 - 2026-12-17 · [v0.8.0-beta.2 测试认证 Worker](docs/releases/v0.8.0-beta.2-auth-d1.md) · 独立 D1 已验证跨连接持久化、重放撤销与环境隔离。沿用 Pages v0.8.0-beta.1，登录关闭。
 - 2026-12-17 · [v0.8.0-beta.1 测试链路](docs/releases/v0.8.0-beta.1-pages-auth.md) · Pages 可访问独立测试 Worker，登录和资料同步保持关闭。[测试构建清单](https://5c6dd2a4.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `775b1c06a6167518`
 - 2026-12-16 · [v0.7.0 正式版源码](https://github.com/ybx121/trip-guide/tree/v0.7.0) · 修复金额键盘快速连点放大，支持韩元、日元小数记账、换算、分账及导出。含这类小数的账本备份需要 v0.7.0 或更高正式版导入。[双端验收记录](https://github.com/ybx121/trip-guide/pull/2) · [正式站构建清单](https://ybx121.github.io/trip-guide/offline-resources.json)
