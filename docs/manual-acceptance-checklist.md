@@ -2,14 +2,16 @@
 
 # 旅行指南真机验收清单
 
-适用范围为 v0.6.0 第二阶段步骤③本地准备完成时的待验收项目。优先用 **iPad 和 Windows** 完成旧资料核对和静态测试站验收。
+**2026-12-16 · v0.6.0 验收进度**　用户确认 **iPhone 主屏幕安装和断网验证通过**。本次未指定站点和构建，结果按设备记录。正式版和测试版各自的专项检查仍按实际验证范围勾选。
+
+本轮其余离线验收暂缓，包括 Mac 和 Android、多运营商与海外直连、长时间离线与缓存回收，以及真机备份恢复、AA 和 PDF 补测。保留未完成项，后续可从原记录继续。下一步先确定[认证联调的测试前端和后端地址](../design/trip-guide-sync-design-v0.3.0.md#operations)。
 
 - [正式版](https://ybx121.github.io/trip-guide/)用于核对原资料、验证正式离线包、备份、账本和 PDF。
 - [Pages 修复测试版](https://trip-guide-test-ybx121.pages.dev/trip-guide/)用于本轮直连和离线验收。[原 Workers 测试版](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/)保留作对照。两站只使用合成资料。
 
 保留正式版原有网站数据和主屏幕图标。验收期间不要清除网站数据、卸载原应用或用真实备份做导入测试。
 
-**记录方式**　每测完一个项目，在对应设备的记录表写下结果。所列设备均通过后，把该项目的 `- [ ]` 改为 `- [x]`。可用「通过」「失败」「待补」「不适用」记录状态。新增记录时填写日期、设备、系统和浏览器版本、测试入口、实测值及相应截图文件名。
+**记录方式**　每测完一个项目，在对应设备的记录表写下结果。所列设备均通过后，把该项目的 `- [ ]` 改为 `- [x]`。可用「通过」「失败」「待补」「暂缓」「不适用」记录状态。新增记录时填写日期、设备、系统和浏览器版本、测试入口、实测值及相应截图文件名。
 
 **三个「设置」入口**　首页右上的「⚙ 设置」管阅读字体和个人同步。济州岛章节栏末尾、与「账本」并列的「设置」管本机资料和备份。「账本」内的「设置」管 AA 和汇率。窄屏设备可横滑章节栏。
 
@@ -122,7 +124,9 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 ### 离线修复与直连复测
 
-保留两台设备的安装和数据。当前真机结论覆盖 iPad 和 Windows 的 Pages 测试版。[其他设备与多网络直连](../fix/trip-guide-offline-test-plan-v0.1.0.md#matrix)仍待记录，逐次耗时、待上传计数和浏览器版本尚未提供。[更新与回退演练](../fix/trip-guide-offline-test-plan-v0.1.0.md#update)的开发机结果见下文。正式站发布后，仍需用原 iPad Safari 配置复核离线初始化。
+**正式站复测（2026-12-15）**　用户确认原 iPad Safari 和原主屏幕图标的离线准备、下载、断网重开及原资料保留通过。正式构建为 `0e48ca455527e30a`，详见[正式站部署记录](https://github.com/ybx121/trip-guide/pull/1)。
+
+保留原有安装和数据。iPad 和 Windows 的 Pages 测试版结果见[静态测试站](#static-test-site)，iPhone 的反馈及本轮暂缓范围见[验收进度](#manual-acceptance)。[其他设备与多网络直连](../fix/trip-guide-offline-test-plan-v0.1.0.md#matrix)留待恢复验收时记录。[更新与回退演练](../fix/trip-guide-offline-test-plan-v0.1.0.md#update)的开发机结果见下文。
 
 复测时可查阅 [iPad 同网对照](../fix/trip-guide-offline-test-plan-v0.1.0.md#access)、[Windows 网络取样](../fix/trip-guide-offline-test-plan-v0.1.0.md#windows)和[主屏幕断网步骤](../fix/trip-guide-offline-test-plan-v0.1.0.md#ipad)。每次失败保留一份[现场记录](../fix/trip-guide-offline-test-plan-v0.1.0.md#report)。
 
