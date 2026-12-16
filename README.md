@@ -1,14 +1,14 @@
 # Trip Guide · 旅行指南
 
 - **[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)** · v0.7.0
-- **[打开记账键盘测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.7.0-beta.1，仅用合成资料
+- **[打开同步链路测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.8.0-beta.1，登录和同步关闭，仅用合成资料
 - [打开原静态测试版（Workers）](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
 
 在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。
 
 **已有安装**　用原来的正式版图标联网打开，看到「点击更新」后点一下。若行程提示「需补充资源」，点「重试缺失项」，等到「✓ 已离线」后再断网。正式站与测试站的资料分别保存在各自的设备和浏览器中。
 
-[跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果、[Cloudflare Workers Static Assets 测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)和[历次设计版本](design/trip-guide-sync-design-v0.3.0.md#record)。自动同步尚未开放。
+[跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果和[原测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)。当前测试入口已固定为 Pages，详见[独立 Worker 联通与隔离记录](docs/releases/v0.8.0-beta.1-pages-auth.md)。自动同步尚未开放。
 
 ## 本地预览
 
@@ -27,11 +27,13 @@ npm run dev -- --host
 
 模拟预览使用隔离的浏览器存储及进程内会话，适合用合成资料测试。普通预览沿用 v0.5.0 的本机账本、清单和队列。结束模拟服务后可运行 `npm run test:auth:browser`，由测试临时启动回环预览并用 Chromium 和 WebKit 验证授权流程。
 
-## 独立测试站与 Worker 本地验证
+## 独立测试站与 Worker 验证
 
 使用 Node.js 22.19 或更新版本及 Playwright Chromium、WebKit。运行 `npm run test:phase2` 可检查正式构建、两种测试构建、Workers 入口和 D1 本地持久化。测试只用合成资料和本地 GitHub 替身，无需云端凭据。
 
-`npm run build:web-test` 生成关闭登录的 Workers 静态测试包。`npm run build:web-test:auth` 单独生成身份联调候选包。两个包都要求固定测试来源。Pages 使用[独立候选构建](docs/manual-acceptance-checklist.md#offline-connectivity)。本机身份验证演示使用上方回环预览。详见[构建和复测记录](docs/releases/v0.6.0-auth-phase-2-local.md#verification)。
+`npm run build:web-test` 生成固定来源的 Pages 测试包，目录为 `.local-build/pages-test/`。登录保持关闭。旧验收记录中的 `--candidate-origin` 只适用于当时的构建，当前固定测试站无需这个参数。构建产物与 [Pages Functions 项目](cloudflare/pages-test/) 配套发布。`npm run build:web-test:auth` 只生成供本机模拟联调的独立包，发布目录不包含该包。
+
+联网时可直接打开[测试健康检查](https://trip-guide-test-ybx121.pages.dev/health)，预期看到 `{"ok":true}`。运行 `npm run check:test-link` 可核对线上测试版、登录关闭及来源隔离。详见[复测和回退步骤](docs/releases/v0.8.0-beta.1-pages-auth.md#verify)。
 
 ## 本机资料升级
 
@@ -91,8 +93,9 @@ npm run preview
 
 ## 版本记录
 
+- 2026-12-17 · [v0.8.0-beta.1 测试链路](docs/releases/v0.8.0-beta.1-pages-auth.md) · Pages 可访问独立测试 Worker，登录和资料同步保持关闭。[测试构建清单](https://5c6dd2a4.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `775b1c06a6167518`
 - 2026-12-16 · [v0.7.0 正式版源码](https://github.com/ybx121/trip-guide/tree/v0.7.0) · 修复金额键盘快速连点放大，支持韩元、日元小数记账、换算、分账及导出。含这类小数的账本备份需要 v0.7.0 或更高正式版导入。[双端验收记录](https://github.com/ybx121/trip-guide/pull/2) · [正式站构建清单](https://ybx121.github.io/trip-guide/offline-resources.json)
-- 2026-12-16 · [v0.7.0-beta.1 记账键盘测试版](https://trip-guide-test-ybx121.pages.dev/trip-guide/) · 限制金额键盘双击放大，支持韩元、日元小数录入、换算和导出。[Pages 构建清单](https://trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `2a69da8ad12837ca`
+- 2026-12-16 · [v0.7.0-beta.1 记账键盘测试版](https://github.com/ybx121/trip-guide/commit/f9b2a9d) · 限制金额键盘双击放大，支持韩元、日元小数录入、换算和导出。[Pages 构建清单](https://8fdefaf7.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `2a69da8ad12837ca`
 - v0.6.0 · [第二阶段测试站和持久化认证](docs/releases/v0.6.0-auth-phase-2-local.md) · [第一阶段本地身份验证](docs/releases/v0.6.0-auth-local.md)
 - [v0.5.0 · 本地存储升级](docs/releases/v0.5.0-local.md)
 - [v0.4.0 · P3 账本、AA 分账与 PDF](docs/releases/v0.4.0-p3.md)
