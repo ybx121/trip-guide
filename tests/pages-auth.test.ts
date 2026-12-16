@@ -11,6 +11,7 @@ const headers = { Origin: testOrigin, 'X-Trip-Environment': 'test', 'Content-Typ
 const state = random(), id = random(16), bearer = 'Bearer ' + random();
 const accepted = authCallbackPath + '?code=synthetic-code&state=' + state;
 const denied = authCallbackPath + '?state=' + state + '&error=access_denied';
+const issuer = 'iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth';
 const target = testReturn + '#auth-return?environment=test&attempt=' + id;
 const json = (data: unknown) => Response.json(data, { headers: privateHeaders });
 
@@ -35,6 +36,7 @@ async function cleanPage(response: Response, status: number) {
   expect(response.headers.get('content-security-policy')).toContain("script-src 'nonce-" + nonce + "'");
   expect(html).not.toContain(state);
   expect(html).not.toContain('synthetic-');
+  if (status !== 200) expect(html).toContain('<a href="' + testReturn + '" rel="noreferrer">');
 }
 
 describe('Pages 认证请求与回调', () => {
@@ -84,6 +86,37 @@ describe('Pages 认证请求与回调', () => {
     expect([...seen[0].headers.keys()]).toEqual([]);
     const pair = proxy('true', async () => callbackPage('回到设备', '<strong>12345678</strong>'));
     await cleanPage(await pair.send(accepted), 200);
+  });
+
+  it('识别 GitHub 成功和拒绝回调的签发方，只将必要字段交给测试 Worker', async () => {
+    const completion = random();
+    const { send, seen } = proxy('true', async req => authRedirect(target +
+      (new URL(req.url).searchParams.has('code') ? '&completion=' + completion : '&error=cancelled')));
+    const navigate = { headers: { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Site': 'cross-site' } };
+    const success = await send(authCallbackPath + '?code=synthetic-code&' + issuer + '&state=' + state, navigate);
+    expect(success.status).toBe(303);
+    expect(success.headers.get('location')).toBe(target + '&completion=' + completion);
+    const refusal = await send(denied + '&' + issuer + '&error_description=synthetic-text', navigate);
+    expect(refusal.status).toBe(303);
+    expect(refusal.headers.get('location')).toBe(target + '&error=cancelled');
+    expect(seen.map(req => req.url)).toEqual([
+      testConfig.redirectUri + '?state=' + state + '&code=synthetic-code', testOrigin + denied,
+    ]);
+    const closed = proxy('false');
+    await cleanPage(await closed.send(accepted + '&' + issuer), 503);
+    expect(closed.seen[0].url).toBe(testConfig.redirectUri);
+  });
+
+  it('阻止错误、重复、二次编码的签发方及夹带额外参数的回调', async () => {
+    const { send, seen } = proxy('true');
+    for (const path of [accepted, denied]) {
+      for (const suffix of ['iss=', 'iss=https://github.com', 'iss=https://github.com.example.invalid/login/oauth',
+        issuer + '%2F', issuer.replaceAll('%', '%25'), issuer + '&iss=bad', issuer + '&' + issuer,
+        issuer + '&redirect_uri=https://example.invalid', issuer + '&state=' + state, issuer + '&code=x']) {
+        await cleanPage(await send(path + '&' + suffix), 400);
+      }
+    }
+    expect(seen).toHaveLength(0);
   });
 
   it('阻止跨站、跨环境、附加参数、Cookie 和意外开启的回调', async () => {

@@ -89,11 +89,16 @@ async function callback(query: string, expected: number) {
   const nonce = body.match(/<script nonce="([\w-]+)">history\.replaceState/)?.[1];
   assert(nonce && h['content-security-policy']?.includes("script-src 'nonce-" + nonce + "'"));
   assert(!body.includes('synthetic-') && !body.includes(state));
+  assert(body.includes('<a href="' + testReturn + '" rel="noreferrer">'));
 }
 // No valid authorization code or user-issued state is used in these requests.
 const state = randomBytes(32).toString('base64url');
+const issuer = 'iss=' + encodeURIComponent('https://github.com/login/oauth');
 await callback('', invalidInput);
 await callback('state=' + state + '&code=synthetic-code', invalidInput);
+await callback('code=synthetic-code&' + issuer + '&state=' + state, invalidInput);
+await callback('state=' + state + '&code=synthetic-code&iss=https://example.invalid', 400);
+await callback('state=' + state + '&error=access_denied&' + issuer + '&' + issuer, 400);
 await callback('state=' + state + '&error=access_denied&error_description=synthetic-denied', invalidInput);
 await callback('state=' + state + '&code=synthetic-code&code=duplicate', 400);
 console.log(enabled ? '测试认证入口已开放，非法请求被拒绝。' : '登录保持关闭。', '来源隔离、回调清理、同步与备份接口关闭检查通过。');

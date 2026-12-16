@@ -12,29 +12,34 @@ export const privateHeaders = {
 // Malformed callbacks and binding failures never reach the Worker's own cleanup page.
 export function callbackError(status: number) {
   const nonce = crypto.randomUUID().replaceAll('-', '');
-  const message = status === 503 ? '测试版登录尚未开放。' : '授权未完成，请返回旅行指南。';
+  const message = status === 503 ? '测试版登录暂不可用。' : '请回到测试站，从「设置 → 个人同步」重新登录。';
   const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
     <script nonce="${nonce}">history.replaceState(null,"",location.pathname)</script>
-    <title>授权未完成</title><main><h1>授权未完成</h1><p>${message}</p></main></html>`;
+    <title>授权未完成</title><main><h1>授权未完成</h1><p>${message}</p>
+    <a href="${testReturn}" rel="noreferrer">返回旅行指南测试站</a></main></html>`;
   return new Response(html, { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': privateHeaders['Content-Security-Policy'] + `; script-src 'nonce-${nonce}'`,
   } });
 }
 
-// GitHub can append a human-readable description and help link on denial.
-// Never forward these fields or let them select a return destination.
+// Pin GitHub's RFC 9207 issuer. Never use it as a request or redirect target.
+const githubIssuer = 'https://github.com/login/oauth';
+
 export function callbackQuery(url: URL) {
   if (url.search.length > 4096) return null;
   const query = url.searchParams;
   const state = query.get('state'), code = query.get('code'), error = query.get('error');
   if (!state || !secretPattern.test(state) || (code === null) === (error === null)) return null;
-  if (code !== null && /^[\w.-]{1,512}$/.test(code) && query.size === 2) {
+  // Also accept the original single-provider callback without an issuer.
+  const issuers = query.getAll('iss');
+  if (issuers.length > 1 || (issuers.length === 1 && issuers[0] !== githubIssuer)) return null;
+  if (code !== null && /^[\w.-]{1,512}$/.test(code) && query.size === 2 + issuers.length) {
     return new URLSearchParams({ state, code });
   }
   if (!error || !/^[a-z_]{1,64}$/.test(error)) return null;
   for (const key of query.keys()) {
-    if (!['state', 'error', 'error_uri', 'error_description'].includes(key) || query.getAll(key).length !== 1) return null;
+    if (!['state', 'error', 'iss', 'error_uri', 'error_description'].includes(key) || query.getAll(key).length !== 1) return null;
   }
   return new URLSearchParams({ state, error });
 }
