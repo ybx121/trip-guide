@@ -24,6 +24,7 @@
     "build:web-test:auth": "npm run fonts && tsx scripts/build-web-test.ts --auth",
     "test:worker": "tsx scripts/test-worker.ts",
     "test:web-test": "tsx scripts/test-web-test.ts",
+    "check:test-d1": "tsx scripts/check-test-d1.ts",
     "check:test-link": "tsx scripts/check-test-link.ts",
     "check:connectivity": "tsx scripts/check-connectivity.ts",
     "test:offline:browser": "tsx scripts/test-offline-browser.ts",
@@ -61,6 +62,7 @@
     "workbox-routing": "7.4.1",
     "workbox-strategies": "7.4.1",
     "workbox-window": "7.4.1",
+    "wrangler": "4.173.1",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },

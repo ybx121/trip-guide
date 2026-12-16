@@ -27,12 +27,32 @@ describe('独立测试站的构建与身份边界', () => {
     expect(routes).toEqual({ version: 1, include: ['/health', '/v1/auth/start'], exclude: [] });
     expect(api.workers_dev).toBe(false);
     expect(api.preview_urls).toBe(false);
-    expect(api).not.toHaveProperty('d1_databases');
+    expect(api.d1_databases).toEqual([{
+      binding: 'DB', database_name: 'trip-guide-data-test',
+      database_id: '95938a86-39f0-4da7-be06-372ab5955e53',
+      migrations_dir: '../server/migrations',
+    }]);
     expect(api.vars).toEqual({
       APP_ENV: 'test', APP_ORIGIN: testOrigin, APP_RETURN_URL: testConfig.appReturnUrl,
       GITHUB_CLIENT_ID: testConfig.clientId, GITHUB_REDIRECT_URI: testConfig.redirectUri,
       GITHUB_ALLOWED_USER_ID: String(testConfig.owner), AUTH_ENABLED: 'false',
     });
+  });
+
+  it('已绑定数据库且关闭登录时，健康检查、登录和回调均不读写 D1', async () => {
+    let touched = false;
+    const DB = new Proxy({} as import('@cloudflare/workers-types').D1Database, {
+      get() { touched = true; throw Error('unexpected D1 access'); },
+    });
+    const bindings = { ...api.vars, DB, GITHUB_CLIENT_SECRET: 'fixture-only', SESSION_SECRET: 'x'.repeat(32) };
+    const request = new Request(testOrigin + '/v1/auth/start', {
+      method: 'POST', headers: { Origin: testOrigin, 'X-Trip-Environment': 'test' },
+    });
+    expect((await worker.fetch(new Request(testOrigin + '/health'), bindings)).status).toBe(200);
+    expect((await worker.fetch(request, bindings)).status).toBe(503);
+    expect((await worker.fetch(new Request(testConfig.redirectUri), bindings)).status).toBe(503);
+    expect((await worker.fetch(request, { ...bindings, APP_ENV: 'production' })).status).toBe(403);
+    expect(touched).toBe(false);
   });
 
   it('仅转发探测请求，正式来源、错误环境和未开放的路径均不触达服务绑定', async () => {

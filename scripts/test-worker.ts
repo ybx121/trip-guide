@@ -174,9 +174,21 @@ try {
   for (let i = 0; i < 4; i++) await begin(installation);
   await api.restart();
   assert.equal((await post('auth/start', create(installation).body)).status, 429);
-  await (await api.database()).prepare("UPDATE auth_context SET environment = 'production'").run();
-  assert.equal((await post('auth/start', create().body)).status, 503);
-  console.log('旧代隔离、退出、设备撤销持久化、限流和数据库环境拒绝通过。');
+  // Corrupt only the disposable local database. Every mismatch must stop
+  // both session reads and creation before any credential or attempt is written.
+  const dbLocal = await api.database();
+  const before = await dbLocal.prepare('SELECT COUNT(*) AS n FROM auth_starts').first('n');
+  for (const [environment, owner, client, schema] of [
+    ['production', cfg.owner, cfg.clientId, 1], ['test', 1, cfg.clientId, 1],
+    ['test', cfg.owner, 'wrong-client', 1], ['test', cfg.owner, cfg.clientId, 2],
+  ]) {
+    await dbLocal.prepare('UPDATE auth_context SET environment = ?, owner_id = ?, client_id = ?, schema_version = ?')
+      .bind(environment, owner, client, schema).run();
+    assert.equal((await post('auth/start', create().body)).status, 503);
+    assert.equal((await device(a)).status, 503);
+  }
+  assert.equal(await dbLocal.prepare('SELECT COUNT(*) AS n FROM auth_starts').first('n'), before);
+  console.log('旧代隔离、退出、设备撤销持久化、限流和数据库环境、所有者、客户端、版本错配拒绝通过。');
 } finally {
   await api.dispose();
 }
