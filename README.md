@@ -32,7 +32,7 @@ npm run dev -- --host
 
 使用 Node.js 22.19 或更新版本及 Playwright Chromium、WebKit。运行 `npm run test:phase2` 可检查正式构建、两种测试构建、Workers 入口和 D1 本地持久化。测试只用合成资料和本地 GitHub 替身，无需云端凭据。
 
-在[测试站](https://trip-guide-test-ybx121.pages.dev/trip-guide/)的「首页 → 设置 → 个人同步」选「使用 GitHub 登录」。只认可本人账号。已安装的旧测试版先联网点「点击更新」，如提示「需补充资源」，点「重试缺失项」。详细步骤见[本人验收](docs/releases/v0.8.0-beta.5-github-callback.md#acceptance)。
+在[测试站](https://trip-guide-test-ybx121.pages.dev/trip-guide/)的「首页 → 设置 → 个人同步」选「使用 GitHub 登录」。只认可本人账号。已安装的旧测试版先联网点「点击更新」，如提示「需补充资源」，点「重试缺失项」。详细步骤见[本人验收](docs/releases/v0.8.0-beta.5-github-callback.md#acceptance)，真机结果见[双设备登录与远程撤销](docs/manual-acceptance-checklist.md#test-device-sessions)。
 
 `npm run build:web-test:auth` 生成实际发布包 `.local-build/web-test-auth/`，与 [Pages Functions 配置](cloudflare/pages-test/wrangler.json)配套。`npm run build:web-test` 仍生成独立的关闭登录包 `.local-build/pages-test/`，用于回归对照。两者都不含 Worker 密钥。
 
