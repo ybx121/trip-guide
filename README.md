@@ -1,7 +1,7 @@
 # Trip Guide · 旅行指南
 
 - **[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)** · v0.7.0
-- **[打开 GitHub 登录测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.8.0-beta.5，本人 GitHub 登录及刷新保持已验证，内容同步关闭，仅用合成旅行资料
+- **[打开 GitHub 登录测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.8.0-beta.5，GitHub 登录、iPad 配对、双设备共存与远程撤销均已验证，内容同步关闭，仅用合成旅行资料
 - [测试认证 Worker](docs/releases/v0.8.0-beta.4-github-login.md) · v0.8.0-beta.4，Cloudflare 版本 `f12a96eb`，绑定测试专用密钥及 D1 `trip-guide-data-test`，认证表结构版本 1
 - [打开原静态测试版（Workers）](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
 
