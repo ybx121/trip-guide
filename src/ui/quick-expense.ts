@@ -2,7 +2,7 @@ import type { Budget } from '../content/schema';
 import type { CompiledTrip } from '../content/types';
 import { categories, categoryNames } from '../content/finance-options';
 import { expenseHome, me, paymentNames, type Expense, type Ledger } from '../ledger/model';
-import { exchangeRate, minorDigits, minorMoney, toMinor } from '../ledger/money';
+import { exchangeRate, expenseAmount, expenseDigits, majorAmount, minorDigits, minorMoney } from '../ledger/money';
 import { currentRates } from '../ledger/summary';
 import { newExpenseId, saveExpense } from '../store/ledger';
 import { getPreference, savePreference } from '../settings';
@@ -17,9 +17,8 @@ export function expenseDialog(trip: CompiledTrip, ledger: Ledger, options: {
   const { meta } = trip;
   let currency = original?.currency ?? (prepaid ? prepaid.currency ?? trip.budget!.currency : meta.currency);
   const currencies = [...new Set([meta.currency, 'CNY', currency])];
-  const digits = minorDigits(currency);
-  const initialMinor = original?.amount ?? (prepaid ? toMinor(prepaid.amount, currency) : undefined);
-  const initialAmount = initialMinor === undefined ? '' : (initialMinor / 10 ** digits).toFixed(digits);
+  const initial = original ?? (prepaid ? expenseAmount(prepaid.amount, currency) : undefined);
+  const initialAmount = initial ? majorAmount(initial.amount, currency, initial.hundredths) : '';
   const amounts: Record<string, string> = { [currency]: initialAmount };
   const rates: Record<string, string> = original ? { [currency]: String(original.fx) } : {};
   const categoryKey = `trip-guide/ledger/${meta.id}/category`;
@@ -105,40 +104,48 @@ export function expenseDialog(trip: CompiledTrip, ledger: Ledger, options: {
   const feedback = status();
   const save = element('button', 'action ledger-primary', '保存');
   save.type = 'submit';
-  function readAmount() { return toMinor(amounts[currency] || '0', currency); }
+  function readAmount() { return expenseAmount(amounts[currency] || '0', currency); }
   function readRate() { return currency === 'CNY' ? 1 : Number(rate.value.trim().replace(',', '.')); }
 
   function refreshAmount() {
     const raw = amounts[currency] ?? '';
-    const amount = readAmount();
+    const value = readAmount();
+    thousands.disabled = raw.includes('.');
     total.textContent = raw ? `${currency} ${Number(raw).toLocaleString('zh-CN', {
-      minimumFractionDigits: raw.split('.')[1]?.length ?? 0, maximumFractionDigits: minorDigits(currency),
+      minimumFractionDigits: raw.split('.')[1]?.length ?? 0, maximumFractionDigits: expenseDigits(currency),
     })}${raw.endsWith('.') ? '.' : ''}` : minorMoney(0, currency);
     let converted: number | undefined;
-    try { converted = expenseHome({ amount, currency, fx: readRate() }); } catch { /* The next entry requires an exchange rate. */ }
+    try { converted = expenseHome({ ...value, currency, fx: readRate() }); } catch { /* The next entry requires an exchange rate. */ }
     equivalent.textContent = currency === 'CNY' ? '' : converted === undefined ? '请填写汇率' : `约 ${minorMoney(converted, 'CNY')}`;
     const count = participants.size;
     const remainder = count && converted !== undefined ? converted % count : 0;
     share.textContent = count && converted !== undefined
       ? `每人 ${minorMoney(Math.floor(converted / count), 'CNY')}${remainder ? ` · 尾差 ${minorMoney(remainder, 'CNY')} 计入付款人` : ''}` : '';
-    save.disabled = !amount || converted === undefined || (ledger.settings.split && !count);
+    save.disabled = (!value.amount && !value.hundredths) || converted === undefined || (ledger.settings.split && !count);
   }
 
   const addDigit = (key: string) => {
     const raw = amounts[currency] ?? '';
-    const next = key === '⌫' ? raw.slice(0, -1) : key === '.' ? (raw.includes('.') ? raw : (raw || '0') + '.')
+    if (key === '.' && (!expenseDigits(currency) || raw.includes('.'))) return;
+    const next = key === '⌫' ? raw.slice(0, -1) : key === '.' ? (raw || '0') + '.'
       : (raw + key).replace(/^0+(?=\d)/, '');
-    if (next.length > 13 || (next.split('.')[1]?.length ?? 0) > minorDigits(currency)) return;
+    if (next.length > 13 || (next.split('.')[1]?.length ?? 0) > expenseDigits(currency)) return;
     amounts[currency] = next;
     refreshAmount();
   };
-  const extraKey = action('000', () => addDigit(minorDigits(currency) ? '.' : '000'), 'expense-key');
-  for (const key of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫']) {
-    const button = key ? action(key, () => addDigit(key), 'expense-key') : extraKey;
+  const thousands = action('000', () => addDigit('000'), 'expense-key expense-thousands');
+  const point = action('.', () => addDigit('.'), 'expense-key expense-point');
+  point.title = '小数点';
+  for (const key of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫']) {
+    const button = key === '.' ? point : action(key, () => addDigit(key), 'expense-key');
     if (key === '⌫') button.setAttribute('aria-label', '退格');
     keypad.append(button);
   }
-  const refreshKeypad = () => { extraKey.textContent = minorDigits(currency) ? '.' : '000'; };
+  keypad.append(thousands);
+  const refreshKeypad = () => {
+    point.hidden = !expenseDigits(currency);
+    thousands.hidden = !!minorDigits(currency);
+  };
   inputCurrency.addEventListener('change', () => {
     rates[currency] = rate.value;
     currency = inputCurrency.value;
@@ -176,7 +183,7 @@ export function expenseDialog(trip: CompiledTrip, ledger: Ledger, options: {
     try {
       const ts = original?.ts ?? new Date().toISOString();
       await saveExpense(meta, {
-        id, type: 'expense', ts, updatedAt: ts, amount: readAmount(), currency, fx: readRate(),
+        id, type: 'expense', ts, updatedAt: ts, ...readAmount(), currency, fx: readRate(),
         cat: category.value(), method: method.value(), note: note.value.trim() || undefined,
         day: day.value || undefined, anchor: block.value || undefined, budget: original?.budget ?? prepaid?.id,
         payer: ledger.settings.split ? payer : original?.payer ?? me,

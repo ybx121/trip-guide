@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { expect, it } from 'vitest';
 import { budgetSchema, tripSchema } from '../src/content/schema';
 import { balances, emptyLedger, expenseHome, me, mergeLedger, parseLedger, suggestTransfers, type Expense } from '../src/ledger/model';
-import { convertMinor, toMinor } from '../src/ledger/money';
+import { convertMinor, expenseAmount, expenseDigits, majorAmount, minorMoney, toMinor } from '../src/ledger/money';
 import { costTotal, summarize } from '../src/ledger/summary';
 import { parseRoute, printRoute, tripSettingsRoute } from '../src/router';
 import { importLedger, readLedger, recordSettlement, removeEntry, removeMember, saveExpense, saveMember, saveSettings } from '../src/store/ledger';
@@ -32,6 +32,33 @@ it('用整数分和当时的汇率换算，按币种精度四舍五入', () => {
   expect(convertMinor(750, 'CNY', 'CNY', 1)).toBe(750);
   expect(expenseHome(expense({ amount: 48000, currency: 'KRW', fx: .0052 }))).toBe(24960);
   expect(() => convertMinor(100, 'KRW', 'CNY', 0)).toThrow();
+});
+
+it.each(['KRW', 'JPY'])('%s 保留两位小数，按原金额和汇率一次舍入到分', currency => {
+  expect(expenseDigits(currency)).toBe(2);
+  expect(expenseAmount('48000.00', currency)).toEqual({ amount: 48000 });
+  expect(expenseAmount('0.05', currency)).toEqual({ amount: 0, hundredths: 5 });
+  expect(expenseAmount('1.1', currency)).toEqual({ amount: 1, hundredths: 10 });
+  const value = expenseAmount('10000.99', currency);
+  expect(value).toEqual({ amount: 10000, hundredths: 99 });
+  expect(majorAmount(value.amount, currency, value.hundredths)).toBe('10000.99');
+  expect(minorMoney(value.amount, currency, value.hundredths)).toContain('10,000.99');
+  const data = localLedger();
+  data.entries.push(expense({ ...value, currency, fx: .0052 }));
+  expect(expenseHome(data.entries[0])).toBe(5201);
+  expect(expenseHome(expense({ ...expenseAmount('0.50', currency), currency, fx: .01 }))).toBe(1);
+  expect(costTotal(summarize(trip, undefined, data).actual)).toBe(5201);
+  expect(balances(data).map(row => row.share)).toEqual([1735, 1733, 1733]);
+  expect(ledgerCsv(data)).toContain(`"10000.99","${currency}","0.0052","52.01"`);
+});
+
+it('人民币仍按分存储，拒绝零金额、非法小数和非韩元日元的附加小数', () => {
+  expect(expenseAmount('12.05', 'CNY')).toEqual({ amount: 1205 });
+  const data = localLedger();
+  for (const fields of [{ amount: 0 }, { hundredths: 1 }, { currency: 'KRW', hundredths: 100 },
+    { currency: 'JPY', hundredths: -1 }, { currency: 'JPY', hundredths: 1.5 }, { currency: 'KRW', amount: 2.1 }]) {
+    expect(() => parseLedger({ ...data, entries: [expense(fields)] }, trip.id)).toThrow();
+  }
 });
 
 it('付款人承担尾差，排除个人净余额，建议转账在结清后归零', () => {

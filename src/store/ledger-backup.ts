@@ -4,7 +4,7 @@ import { idPattern } from '../content/schema';
 import { legacyChecklistLabel } from '../content/checklist';
 import { categoryNames } from '../content/finance-options';
 import { emptyLedger, expenseHome, me, paymentNames, type Ledger } from '../ledger/model';
-import { minorDigits } from '../ledger/money';
+import { majorAmount } from '../ledger/money';
 import { shareFile } from '../ui/share-file';
 import { changeLocalTrip, mergeLocalInput, readLocalTrip, type Checklist, type LocalView, type Review } from './local';
 import { sameValue, validateLedger } from './local-ledger';
@@ -104,8 +104,6 @@ function cell(value: string | number) {
   const text = typeof value === 'string' && /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : String(value);
   return '"' + text.replaceAll('"', '""') + '"';
 }
-const major = (amount: number, currency: string) =>
-  (amount / 10 ** minorDigits(currency)).toFixed(minorDigits(currency));
 
 export function ledgerCsv(data: Ledger) {
   const names = new Map(data.members.map(member => [member.id, member.name]));
@@ -113,12 +111,13 @@ export function ledgerCsv(data: Ledger) {
   if (data.settings.split) header.push('付款人／转出', '参与人／转入');
   const rows = data.entries.flatMap(entry => {
     if (entry.type === 'settlement') return data.settings.split ? [[
-      '结清', entry.ts, '', '', '', major(entry.amount, 'CNY'), 'CNY', 1, major(entry.amount, 'CNY'),
+      '结清', entry.ts, '', '', '', majorAmount(entry.amount, 'CNY'), 'CNY', 1, majorAmount(entry.amount, 'CNY'),
       '', names.get(entry.from) ?? '', names.get(entry.to) ?? '',
     ]] : [];
     const row = [
       '支出', entry.ts, entry.day ?? '', categoryNames[entry.cat], paymentNames[entry.method],
-      major(entry.amount, entry.currency), entry.currency, entry.fx, major(expenseHome(entry), 'CNY'), entry.note ?? '',
+      majorAmount(entry.amount, entry.currency, entry.hundredths), entry.currency, entry.fx,
+      majorAmount(expenseHome(entry), 'CNY'), entry.note ?? '',
     ];
     if (data.settings.split) row.push(names.get(entry.payer) ?? names.get(me) ?? '', entry.participants.map(id => names.get(id)).join('、'));
     return [row];
