@@ -1,4 +1,6 @@
 import { checklistPanel } from './demo-checklist';
+import { testTrips } from '../sync/demo';
+import { tripReplica } from '../sync/trip-store';
 import { pendingCount, replica } from '../sync/store';
 import { localIdentity, takeAuthNotice } from '../auth/client';
 import { environmentLabel, mockPreview, testLogin } from '../auth/runtime';
@@ -29,7 +31,7 @@ export function personalSyncSettings() {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   panel.append(element('p', 'ledger-muted', environmentLabel));
-  if (testLogin) panel.append(element('p', 'ledger-muted', '使用真实 GitHub 身份。仅下方合成清单参与同步，原旅行资料留在本机。'));
+  if (testLogin) panel.append(element('p', 'ledger-muted', '使用真实 GitHub 身份。济州岛和日本的测试清单需在各旅行页面分别开启。账本留在本机。'));
   panel.append(controls, feedback);
   const demo = element('div');
   panel.append(demo);
@@ -95,7 +97,7 @@ export function personalSyncSettings() {
 
   function showDevices(devices: Device[]) {
     attach(devices.find(row => row.current)?.id);
-    controls.replaceChildren(element('p', '', testLogin ? '已登录测试环境 · 仅同步合成清单' : '此设备已授权'));
+    controls.replaceChildren(element('p', '', testLogin ? '已登录测试环境 · 仅同步测试清单' : '此设备已授权'));
     const list = element('ul', 'personal-devices');
     for (const device of devices) {
       const row = element('li');
@@ -116,9 +118,18 @@ export function personalSyncSettings() {
 
   function logoutButton() {
     return action('退出登录', run(async () => {
-      const demoPending = connected ? pendingCount(await replica(connected)) : 0;
-      const pending = demoPending + await localTransaction(['pending'], 'readonly', async tx =>
-        await requestValue(tx.objectStore('pending').count()));
+      const device = connected;
+      let pending = 0;
+      if (testLogin && device) {
+        pending = pendingCount(await replica(device));
+        for (const trip of testTrips) {
+          const data = await tripReplica(trip, device);
+          if (data) pending += pendingCount(data);
+        }
+      } else {
+        pending = await localTransaction(['pending'], 'readonly', async tx =>
+          await requestValue(tx.objectStore('pending').count()));
+      }
       controls.replaceChildren(element('p', '', `本机有 ${pending} 条待上传操作。退出后仍会保留在本机。`),
         action('确认退出', run(async () => {
           const confirmed = await client!.logout();

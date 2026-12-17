@@ -13,7 +13,7 @@ export function checklistPanel(device: string, signal: AbortSignal) {
   const error = status();
   const manual = action('立即同步', () => void sync());
   panel.append(element('h4', '', '海岛一日游 · 合成清单'),
-    element('p', 'ledger-muted', '仅同步下方四项。原旅行清单和账本留在本机。'), feedback);
+    element('p', 'ledger-muted', '这四项使用独立的清单版本，与旅行页分开同步。'), feedback);
   let live = false;
   let reading = 0;
   const rows = itemIds.map(id => {

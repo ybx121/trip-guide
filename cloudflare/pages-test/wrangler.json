@@ -4,7 +4,7 @@
   "compatibility_date": "2026-12-15",
   "env": {
     "production": {
-      "vars": { "AUTH_PROXY_ENABLED": "true", "DEMO_CHECKLIST_ENABLED": "true" },
+      "vars": { "AUTH_PROXY_ENABLED": "true", "DEMO_CHECKLIST_ENABLED": "true", "TRIP_CHECKLIST_ENABLED": "true" },
       "services": [{ "binding": "AUTH_TEST", "service": "trip-guide-sync-test" }]
     },
     "preview": { "services": [] }

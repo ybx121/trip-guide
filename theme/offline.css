@@ -141,3 +141,8 @@ html[data-test-site] { scroll-padding-top: 2rem; }
 .demo-checklist input { width: 1.3rem; height: 1.3rem; }
 .demo-checklist .action { margin: .4rem .4rem 0 0; }
 .demo-review { border-left: 3px solid var(--accent); padding-left: .65rem; margin-bottom: .75rem; }
+
+.trip-checklist { background: var(--paper); }
+.trip-checklist .action { min-height: 44px; }
+.trip-checklist + .contains-task-list { padding-inline-start: 0; }
+@media print { .trip-checklist { display: none; } }

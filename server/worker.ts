@@ -5,7 +5,7 @@ import { d1Auth } from './auth/d1';
 import { githubProvider } from './auth/github';
 import { authRoutes, callbackPage, privateHeaders } from './auth/routes';
 import { checklistService } from './demo-checklist';
-import { demoPath, watchPath } from '../src/sync/demo';
+import { scopeFor, testTrips } from '../src/sync/demo';
 export { ChecklistSignals } from './demo-checklist';
 
 export type TestBindings = {
@@ -17,6 +17,7 @@ export type TestBindings = {
   GITHUB_ALLOWED_USER_ID: string;
   AUTH_ENABLED?: string;
   DEMO_CHECKLIST_ENABLED?: string;
+  TRIP_CHECKLIST_ENABLED?: string;
   SIGNALS?: DurableObjectNamespace;
   DB?: D1Database;
   GITHUB_CLIENT_SECRET?: string;
@@ -38,8 +39,9 @@ export default {
     if (url.pathname === '/health' && request.method === 'GET' && !url.search) {
       return Response.json({ ok: true }, { headers: privateHeaders });
     }
-    const demo = env.DEMO_CHECKLIST_ENABLED === 'true' && env.SIGNALS;
-    if (!(demo && (url.pathname === demoPath || url.pathname === watchPath)) && !/^\/v1\/(?:auth\/|devices(?:\/|$))/.test(url.pathname)) {
+    const scope = scopeFor(url.pathname);
+    const enabled = (scope === 'demo-island' ? env.DEMO_CHECKLIST_ENABLED : env.TRIP_CHECKLIST_ENABLED) === 'true';
+    if (!(scope && enabled && env.SIGNALS) && !/^\/v1\/(?:auth\/|devices(?:\/|$))/.test(url.pathname)) {
       return new Response(null, { status: 404, headers: privateHeaders });
     }
     if (env.AUTH_ENABLED !== 'true' || !env.DB || !env.GITHUB_CLIENT_SECRET?.trim() ||
@@ -54,7 +56,13 @@ export default {
       }, testOrigin);
       const provider = githubProvider(config, env.GITHUB_CLIENT_SECRET, { approvedTestOrigin: testOrigin });
       const service = await d1Auth(env.DB, config, provider, env.SESSION_SECRET);
-      return await authRoutes(config, service, demo ? checklistService(env.DB, demo) : undefined)(request);
+      const hub = env.SIGNALS;
+      const db = env.DB;
+      const lists = hub && scope ? checklistService(db, hub, scope) : undefined;
+      const reset = hub ? async () => {
+        await Promise.all((['demo-island', ...testTrips] as const).map(trip => checklistService(db, hub, trip).reset()));
+      } : undefined;
+      return await authRoutes(config, service, lists, reset)(request);
     } catch {
       // No logging of callback URLs, SQL values or upstream error bodies.
       return unavailable(url);

@@ -62,7 +62,7 @@ export async function localWorker() {
   const database = () => instance.getD1Database('DB');
   const migrate = async () => {
     const db = await database();
-    const sql = (await Promise.all(['0001-test-auth.sql', '0002-demo-checklist.sql'].map(name =>
+    const sql = (await Promise.all(['0001-test-auth.sql', '0002-demo-checklist.sql', '0003-trip-checklists.sql'].map(name =>
       readFile('server/migrations/' + name, 'utf8')))).join('\n');
     const statements = sql.replace(/^--.*$/gm, '').split(';').map(item => item.trim()).filter(Boolean);
     await db.batch(statements.map(statement => db.prepare(statement)));

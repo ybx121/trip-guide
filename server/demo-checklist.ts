@@ -1,5 +1,5 @@
 import type { D1Database, DurableObjectNamespace } from '@cloudflare/workers-types';
-import { demoBoard, emptyBoard, receipt, type DemoBoard, type DemoResponse, type Operation } from '../src/sync/demo';
+import { protocols, emptyBoard, receipt, type Scope, type DemoBoard, type DemoResponse, type Operation } from '../src/sync/demo';
 import { digest } from './auth/github';
 import { AuthError } from './auth/policy';
 import { privateHeaders } from './auth/routes';
@@ -33,8 +33,12 @@ const caller = `SELECT s.id, min(s.expires,a.expires) AS expires FROM auth_acces
 const inactive = () => new AuthError('session_inactive', 401);
 type Identity = { id: string; expires: number };
 
-export function checklistService(db: D1Database, hub: DurableObjectNamespace) {
-  const channel = () => hub.get(hub.idFromName('test/demo-island/v1'));
+export function checklistService(db: D1Database, hub: DurableObjectNamespace, trip: Scope = 'demo-island') {
+  const original = trip === 'demo-island';
+  const table = original ? 'demo_checklist_commits' : 'test_checklist_commits';
+  const where = original ? '' : ' WHERE trip=?';
+  const scope = original ? [] : [trip];
+  const channel = () => hub.get(hub.idFromName('test/' + trip + '/v1'));
   const auth = (token: string) => {
     const now = Date.now();
     return [digest(token), now, now] as const;
@@ -60,15 +64,15 @@ export function checklistService(db: D1Database, hub: DurableObjectNamespace) {
     for (let retry = 0; retry < 5; retry++) {
       const [identity, latest, prior] = await db.batch<Record<string, unknown>>([
         db.prepare(caller).bind(...auth(token)),
-        db.prepare('SELECT sequence, board FROM demo_checklist_commits ORDER BY sequence DESC LIMIT 1'),
-        db.prepare('SELECT request_hash, receipt FROM demo_checklist_commits WHERE op_id=?').bind(operation?.id ?? ''),
+        db.prepare('SELECT sequence, board FROM ' + table + where + ' ORDER BY sequence DESC LIMIT 1').bind(...scope),
+        db.prepare('SELECT request_hash, receipt FROM ' + table + ' WHERE op_id=?').bind(operation?.id ?? ''),
       ]);
       const user = identity.results[0];
       if (!user) throw inactive();
       const head = latest.results[0];
-      const board = head ? demoBoard.parse(JSON.parse(String(head.board))) : emptyBoard();
+      const board = head ? protocols[trip].board.parse(JSON.parse(String(head.board))) : emptyBoard(trip);
       if (!operation) return { board, receipt: null };
-      const fingerprint = digest(JSON.stringify([user.id, operation]));
+      const fingerprint = digest(JSON.stringify([...scope, user.id, operation]));
       const saved = prior.results[0];
       if (saved) {
         if (saved.request_hash !== fingerprint) throw new AuthError('operation_mismatch', 409);
@@ -77,10 +81,10 @@ export function checklistService(db: D1Database, hub: DurableObjectNamespace) {
       }
       const next = reduceBoard(board, operation);
       const seq = Number(head?.sequence ?? 0);
-      const result = await db.prepare(`INSERT INTO demo_checklist_commits
-        SELECT ?,?,?,?,? WHERE COALESCE((SELECT MAX(sequence) FROM demo_checklist_commits),0)=?
-        AND EXISTS (${caller})`).bind(seq + 1, operation.id, fingerprint, JSON.stringify(next.board),
-          JSON.stringify(next.receipt), seq, ...auth(token)).run();
+      const result = await db.prepare(`INSERT INTO ${table}
+        SELECT ${original ? '' : '?,'}?,?,?,?,? WHERE COALESCE((SELECT MAX(sequence) FROM ${table}${where}),0)=?
+        AND EXISTS (${caller}) ON CONFLICT(op_id) DO NOTHING`).bind(...scope, seq + 1, operation.id, fingerprint,
+          JSON.stringify(next.board), JSON.stringify(next.receipt), ...scope, seq, ...auth(token)).run();
       if (!result.meta.changes) continue;
       // On delivery failure the client keeps the same op and retries the hint.
       if (next.board.version !== board.version) await signal();

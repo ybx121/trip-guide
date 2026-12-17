@@ -7,7 +7,7 @@ import {
   idPattern, loginLifetime, pairPattern, secretPattern, type Device, type Grant, type LoginMode,
 } from './protocol';
 
-import { demoPath, demoResponse, watchPath, type Operation } from '../sync/demo';
+import { operationsPath, notificationsPath, protocols, type Scope, type Operation } from '../sync/demo';
 import { localIdentityEnabled, testLogin } from './runtime';
 const config = testLogin ? testConfig : mockConfig;
 const scope = testLogin ? 'trip-guide-auth-test' : 'trip-guide-auth-mock';
@@ -311,13 +311,14 @@ function createClient() {
         return saved && saved.refreshExpiresAt > Date.now() ? saved.deviceId : undefined;
       });
     },
-    exchange: (device: string, operation?: Operation) => authorized(access =>
-      request(demoPath, demoResponse, { protocol: 1, operation }, access), device),
-    subscribe: (device: string, signal: AbortSignal) => authorized(async access => {
+    exchange: (trip: Scope, device: string, operation?: Operation) => authorized(access =>
+      request(operationsPath(trip), protocols[trip].response,
+        { protocol: 1, trip: trip === 'demo-island' ? undefined : trip, operation }, access), device),
+    subscribe: (trip: Scope, device: string, signal: AbortSignal) => authorized(async access => {
       if (!localIdentityEnabled()) throw new RequestError('wrong_environment');
-      const response = await fetch(new URL(watchPath, config.apiOrigin), {
+      const response = await fetch(new URL(notificationsPath(trip), config.apiOrigin), {
         method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error', signal,
-        referrerPolicy: 'no-referrer', body: JSON.stringify({ protocol: 1 }),
+        referrerPolicy: 'no-referrer', body: JSON.stringify({ protocol: 1, trip: trip === 'demo-island' ? undefined : trip }),
         headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json', 'X-Trip-Environment': 'test' },
       });
       if (response.status === 401) throw new RequestError('session_inactive');

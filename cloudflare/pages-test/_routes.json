@@ -11,7 +11,11 @@
     "/v1/devices",
     "/v1/devices/*",
     "/v1/trips/demo-island/operations",
-    "/v1/trips/demo-island/notifications"
+    "/v1/trips/demo-island/notifications",
+    "/v1/trips/jeju/operations",
+    "/v1/trips/jeju/notifications",
+    "/v1/trips/japan/operations",
+    "/v1/trips/japan/notifications"
   ],
   "exclude": []
 }

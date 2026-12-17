@@ -1,4 +1,4 @@
-import { authSandbox } from '../auth/runtime';
+import { authSandbox, testLogin } from '../auth/runtime';
 import { legacyChecklistLabel } from '../content/checklist';
 import type { CompiledTrip } from '../content/types';
 import { exportCsv, exportLedger, exportTripBackup, previewTripFile } from '../store/ledger-backup';
@@ -101,8 +101,10 @@ export function connectTripSettings(trip: CompiledTrip, main: HTMLElement, signa
       view = data;
       const expenses = data.ledger.entries.filter(entry => entry.type === 'expense').length;
       const checked = Object.values(data.checklist).filter(Boolean).length;
-      counts.textContent = `消费 ${expenses} 笔 · 清单明确状态 ${Object.keys(data.checklist).length} 项（勾选 ${checked} 项） · 待上传 ${data.pendingCount} 条 · 待核对 ${data.reviews.length} 项`;
-      counts.textContent += '。自动同步尚未开放。';
+      const logLabel = testLogin ? '本机操作记录' : '待上传';
+      counts.textContent = `消费 ${expenses} 笔 · 清单明确状态 ${Object.keys(data.checklist).length} 项（勾选 ${checked} 项） · ${logLabel} ${data.pendingCount} 条 · 待核对 ${data.reviews.length} 项`;
+      counts.textContent += testLogin ? '。操作记录保留在本机，账本不上传。清单同步状态请查看对应旅行页面。' :
+        '。自动同步尚未开放。';
       drawReviews(data);
       retry.hidden = !data.migrationError;
       if (data.migrationError) counts.append(' ' + formError(data.migrationError) + '。当前显示上次保存的资料。');

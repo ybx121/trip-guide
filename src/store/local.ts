@@ -1,7 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { ulid } from 'ulid';
-import { authSandbox } from '../auth/runtime';
+import { authSandbox, testLogin } from '../auth/runtime';
 import { checklistPrefix } from '../content/checklist';
 import type { Trip } from '../content/schema';
 import { emptyLedger, type Ledger } from '../ledger/model';
@@ -34,7 +34,7 @@ channel?.addEventListener('message', event => {
 export function registerChecklistAliases(trip: string, mapping: Record<string, string> = {}) {
   aliases.set(trip, mapping);
 }
-function notify(trip: string) {
+export function notify(trip: string) {
   localEvents.dispatchEvent(new CustomEvent('change', { detail: trip }));
   try { channel?.postMessage(trip); } catch { /* Focus refresh still reads the committed view. */ }
 }
@@ -61,12 +61,13 @@ export async function flushLocalWrites() {
 }
 
 async function legacySnapshot(trip: Trip): Promise<LegacySnapshot> {
-  if (authSandbox) return { checklist: {} };
-  const [raw, checklist] = await Promise.all([readOldLedger(trip.id), Promise.resolve().then(() => {
+  if (authSandbox && (!testLogin || trip.id !== 'jeju')) return { checklist: {} };
+  const [raw, checklist] = await Promise.all([testLogin ? undefined : readOldLedger(trip.id), Promise.resolve().then(() => {
     const values: Checklist = {};
     if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
       const storage = localStorage;
-      const prefix = checklistPrefix(trip.id);
+      // Test fixtures have their own namespace, even on the test origin.
+      const prefix = (testLogin ? 'auth-test/' : '') + checklistPrefix(trip.id);
       for (let index = 0; index < storage.length; index++) {
         const key = storage.key(index);
         if (!key?.startsWith(prefix)) continue;

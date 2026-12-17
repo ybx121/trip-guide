@@ -85,7 +85,13 @@ function render() {
     view.more.addEventListener('click', () => pdfExport(trip, section, true));
     view.pdf.addEventListener('click', () => pdfExport(trip, section));
     const writable = !installRequiredForLocalWrites();
-    if (view.paper) connectChecklist(view.paper, trip, viewAbort.signal, writable);
+    const scope = trip.meta.id;
+    if (testLogin && !pageTab && ((scope === 'jeju' && section?.meta.id === 'prep') ||
+        (scope === 'japan' && !section))) {
+      const signal = viewAbort.signal;
+      const paper = view.paper ?? view.main.querySelector<HTMLElement>('.plan-message')!;
+      void import('./ui/trip-checklist').then(module => module.connectTripChecklist(paper, trip, scope, signal));
+    } else if (view.paper) connectChecklist(view.paper, trip, viewAbort.signal, writable);
     if (route.settings) connectTripSettings(trip, view.main, viewAbort.signal, writable);
     else connectLedger(trip, view.main, route.ledger, viewAbort.signal, writable, section?.meta.id);
     const label = route.settings ? '设置' : route.ledger ? '账本' : section?.meta.tab;

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { demoPath, demoRequest, watchPath } from '../../src/sync/demo';
+import { operationsPath, notificationsPath, protocols, scopeFor } from '../../src/sync/demo';
 import type { checklistService } from '../demo-checklist';
 import { returnPrefix, idPattern, pairPattern, secretPattern } from '../../src/auth/protocol';
 import { type AuthConfig } from '../../src/auth/config';
@@ -94,7 +94,7 @@ const loginErrors: Record<string, string> = {
   exchange_failed: '授权验证中断。',
 };
 
-export function authRoutes(config: AuthConfig, service: AuthHandlers, demo?: ReturnType<typeof checklistService>) {
+export function authRoutes(config: AuthConfig, service: AuthHandlers, checklist?: ReturnType<typeof checklistService>, reset?: () => Promise<void>) {
   const callbackUrl = new URL(config.redirectUri);
   return async (request: Request) => {
     const url = new URL(request.url);
@@ -145,15 +145,16 @@ export function authRoutes(config: AuthConfig, service: AuthHandlers, demo?: Ret
 
       if (url.pathname === '/v1/devices' && request.method === 'GET') return json({ devices: await service.devices(bearer(request)) });
       if (request.method !== 'POST') throw new AuthError('invalid_method', 405);
-      if (demo && url.pathname === demoPath) {
+      const scope = scopeFor(url.pathname);
+      if (checklist && scope && url.pathname === operationsPath(scope)) {
         const access = bearer(request);
-        const input = await parse(request, demoRequest);
-        return json(await demo.exchange(access, input.operation));
+        const input = await parse(request, protocols[scope].request);
+        return json(await checklist.exchange(access, input.operation));
       }
-      if (demo && url.pathname === watchPath) {
+      if (checklist && scope && url.pathname === notificationsPath(scope)) {
         const access = bearer(request);
-        await parse(request, z.strictObject({ protocol: z.literal(1) }));
-        return await demo.listen(access);
+        await parse(request, protocols[scope].watch);
+        return await checklist.listen(access);
       }
       switch (url.pathname) {
         case '/v1/auth/start':
@@ -173,7 +174,7 @@ export function authRoutes(config: AuthConfig, service: AuthHandlers, demo?: Ret
           const { refresh, installation } = await parse(request, renewal);
           try { await service.logout(refresh, installation); }
           catch (error) { if (!(error instanceof AuthError) || error.code !== 'session_inactive') throw error; }
-          await demo?.reset().catch(() => {});
+          await reset?.().catch(() => {});
           break;
         }
         default: {
@@ -181,7 +182,7 @@ export function authRoutes(config: AuthConfig, service: AuthHandlers, demo?: Ret
           if (!target) throw new AuthError('not_found', 404);
           await parse(request, z.strictObject({}));
           await service.revoke(bearer(request), target[1]);
-          await demo?.reset().catch(() => {});
+          await reset?.().catch(() => {});
         }
       }
       return json({ ok: true });

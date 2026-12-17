@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { demoResponse } from '../src/sync/demo';
+import { demoResponse, protocols, type TestTrip } from '../src/sync/demo';
 import { localWorker } from './support/local-worker';
 import { testConfig as cfg } from '../src/auth/test-site';
 import { digest, random } from '../server/auth/github';
@@ -189,6 +189,34 @@ try {
   assert.equal((await request(first, change('prep-check-passport', 0, true))).status, 400);
   assert.equal((await request(first, change('hat', 1, true))).status, 409);
   assert.equal((await apply(first)).board.version, 0);
+  const tripRequest = (trip: TestTrip, operation?: object, grant = first) =>
+    post('trips/' + trip + '/operations', { protocol: 1, trip, operation }, auth(grant));
+  const exchangeTrip = async (trip: TestTrip, operation?: object) => {
+    const res = await tripRequest(trip, operation);
+    assert.equal(res.status, 200);
+    return protocols[trip].response.parse(await res.json());
+  };
+  const shared = change('prep-check-charger', 0, true);
+  const jeju = await exchangeTrip('jeju', shared);
+  assert.equal(jeju.board.version, 1);
+  assert.equal(jeju.board.items[shared.item].checked, true);
+  assert.equal((await tripRequest('japan', shared)).status, 409);
+  assert.equal((await tripRequest('jeju', { ...shared, checked: false })).status, 409);
+  assert.equal((await tripRequest('jeju', shared, second)).status, 409);
+  assert.equal((await tripRequest('japan', change('prep-check-passport', 0, true))).status, 400);
+  assert.equal((await tripRequest('jeju', change('ledger/anything', 0, true))).status, 400);
+  assert.equal((await post('trips/jeju/operations', { protocol: 1, trip: 'japan', operation: shared }, auth(first))).status, 400);
+  assert.equal((await post('trips/korea/operations', { protocol: 1, trip: 'korea' }, auth(first))).status, 404);
+  assert.equal((await exchangeTrip('japan')).board.version, 0);
+  const japan = await exchangeTrip('japan', change(shared.item, 0, false));
+  assert.equal(japan.board.items[shared.item].checked, false);
+  assert.equal(japan.board.version, 1);
+  assert.deepEqual(await exchangeTrip('jeju', shared), jeju);
+  const same = change('prep-check-adapter', 0, true);
+  const parallel = await Promise.all([exchangeTrip('japan', same), exchangeTrip('japan', same)]);
+  assert.deepEqual(parallel[0], parallel[1]);
+  assert.equal(parallel[0].board.version, 2);
+  assert.equal(await (await api.database()).prepare('SELECT count(*) AS n FROM test_checklist_commits').first('n'), 3);
   const watch = await post(stream, { protocol: 1 }, auth(second));
   assert.equal(watch.status, 200);
   const reader = watch.body!.getReader();
@@ -221,6 +249,12 @@ try {
   assert.deepEqual(await apply(first), merged);
   assert.equal((await post('devices/' + second.deviceId + '/revoke', {}, auth(first))).status, 200);
   assert.equal((await request(second, change('camera', 0, true))).status, 401);
+  assert.equal((await tripRequest('jeju', shared, second)).status, 401);
+  assert.deepEqual(await exchangeTrip('jeju', shared), jeju);
+  await api.restart({ TRIP_CHECKLIST_ENABLED: 'false' });
+  assert.equal((await tripRequest('jeju')).status, 404);
+  assert.equal((await tripRequest('japan')).status, 404);
+  console.log('旅行隔离、回执重放、并发去重、重启、撤销与独立开关通过。');
   assert.equal((await post(stream, { protocol: 1 }, auth(second))).status, 401);
   assert.deepEqual(await apply(first), merged);
   await api.restart({ DEMO_CHECKLIST_ENABLED: 'false' });

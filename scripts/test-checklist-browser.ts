@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { once } from 'node:events';
-import { resolve } from 'node:path';
+import { resolve, join } from 'node:path';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { Miniflare, convertV4MiniflareOptions, Response as LocalResponse } from 'miniflare';
 import { chromium, webkit, type Page } from 'playwright';
 import { onRequest } from '../server/pages-test';
-import { demoPath, demoRequest, watchPath } from '../src/sync/demo';
+import { demoPath, demoRequest, watchPath, protocols, scopeFor, operationsPath, type Operation } from '../src/sync/demo';
 import { testConfig as cfg } from '../src/auth/test-site';
 import { localWorker } from './support/local-worker';
 import settings from '../cloudflare/pages-test/wrangler.json';
@@ -18,6 +20,7 @@ const site = cfg.appReturnUrl;
 const host = new URL(site).hostname;
 const unexpected: string[] = [];
 const writes: string[] = [];
+const tripWrites: Operation[] = [];
 let drop = false;
 const front = new Miniflare({ ...convertV4MiniflareOptions({
   host: '127.0.0.1', https: true, cf: false, modules: true,
@@ -36,7 +39,13 @@ const front = new Miniflare({ ...convertV4MiniflareOptions({
       }
       if (url.origin !== cfg.appOrigin || !url.pathname.startsWith('/v1/')) return new LocalResponse(null, { status: 404 });
       const body = req.body ? await req.text() : undefined;
-      if (url.pathname === demoPath) {
+      const trip = scopeFor(url.pathname);
+      if (trip && trip !== 'demo-island') {
+        if (url.pathname === operationsPath(trip)) {
+          const payload = protocols[trip].request.parse(JSON.parse(body!));
+          if (payload.operation) tripWrites.push(payload.operation);
+        }
+      } else if (url.pathname === demoPath) {
         const input = demoRequest.parse(JSON.parse(body!));
         if (input.operation) writes.push(input.operation.id);
       } else if (![watchPath, '/v1/devices'].includes(url.pathname) && !url.pathname.startsWith('/v1/auth/')) {
@@ -52,7 +61,7 @@ const front = new Miniflare({ ...convertV4MiniflareOptions({
           });
         } } },
       });
-      if (drop && url.pathname === demoPath && body && JSON.parse(body).operation && response.ok) {
+      if (drop && trip && url.pathname === operationsPath(trip) && body && JSON.parse(body).operation && response.ok) {
         drop = false;
         return new LocalResponse(null, { status: 503 });
       }
@@ -86,11 +95,12 @@ const errors: string[] = [];
 try {
   await backend.migrate();
   const [a, b] = await Promise.all(browsers.map(async browser => {
-    const p = await browser.newPage({ ignoreHTTPSErrors: true, serviceWorkers: browser.browserType() === webkit ? 'block' : 'allow' });
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'allow' });
+    const p = await context.newPage();
     p.setDefaultTimeout(12000);
     p.on('pageerror', e => errors.push(e.name));
     await p.goto(site);
-    if (browser.browserType() === chromium) await p.getByText('基础阅读已就绪', { exact: true }).waitFor();
+    await p.getByText('基础阅读已就绪', { exact: true }).waitFor();
     await button(p, '设置').click();
     await button(p, '使用 GitHub 登录').click();
     await p.getByText(/已连接实时通知/).waitFor();
@@ -138,8 +148,145 @@ try {
   assert(!drop && writes.at(-1) === writes.at(-2));
   assert(!(await check(a, '水壶').isChecked()));
   assert.deepEqual(unexpected, []);
-  assert.deepEqual(errors, []);
+  assert.equal(errors.length, 0, errors.join());
   console.log('丢失回执后原操作重试只提交一次，无账本、备份或其他业务请求。');
+
+  const path = { jeju: site + '#/jeju/prep', japan: site + '#/japan' };
+  const panel = (p: Page) => p.locator('.trip-checklist');
+  const item = (p: Page, id: string) => p.locator('[data-check-id=prep-check-' + id + '] input');
+  const activate = async (p: Page, trip: keyof typeof path) => {
+    await p.goto(path[trip]);
+    await button(p, '开启本次旅行清单同步').click();
+    await panel(p).getByText(/已连接实时通知/).waitFor();
+  };
+  const at = async (p: Page, v: number) => {
+    await version(p, v);
+    await panel(p).getByText(/已同步/).waitFor();
+  };
+  const counts = async (trip: string) => (await backend.database()).prepare(
+    'SELECT count(*) as n FROM test_checklist_commits WHERE trip=?').bind(trip).first('n');
+  const prefix = 'auth-test/trip-guide/check/jeju/';
+  await a.evaluate(prefix => {
+    localStorage.setItem(prefix + 'prep/["prep-packing-list","充电器"]/0', '1');
+    localStorage.setItem(prefix + 'prep/["prep-packing-list","转换插头"]/0', '0');
+    localStorage.setItem(prefix + 'prep/["old-block","未知测试事项"]/0', '1');
+    localStorage.setItem('trip-guide/check/jeju/prep/["prep-packing-list","牙膏"]/0', '1');
+  }, prefix);
+  await a.goto(path.jeju);
+  await panel(a).getByText(/已操作 2 项/).waitFor();
+  assert(await item(a, 'charger').isChecked());
+  assert(!(await item(a, 'toothpaste').isChecked()));
+  await item(a, 'toothbrush').click();
+  await panel(a).getByText(/已操作 3 项/).waitFor();
+  await item(a, 'toothbrush').click();
+  await a.locator('[data-check-id=prep-check-toothbrush] input:enabled:not(:checked)').waitFor();
+  assert.equal(tripWrites.length, 0);
+  assert.equal(await counts('jeju'), 0);
+  await activate(a, 'jeju');
+  await at(a, 3);
+  assert.equal(await counts('jeju'), 3);
+  assert.deepEqual(tripWrites.map(row => [row.item, row.checked]).sort(), [
+    ['prep-check-adapter', false], ['prep-check-charger', true], ['prep-check-toothbrush', false],
+  ]);
+  await a.goto(site + '#/jeju?v=settings');
+  await a.getByText(/未知测试事项 · 旧状态/).waitFor();
+  await a.goto(path.jeju);
+  await at(a, 3);
+  assert.equal(await a.evaluate(prefix => localStorage.getItem(prefix + 'prep/["prep-packing-list","充电器"]/0'), prefix), '1');
+  await activate(b, 'jeju');
+  await at(b, 3);
+  assert(await item(b, 'charger').isChecked());
+  assert.equal(tripWrites.length, 3);
+  console.log('济州岛旧键映射、明确取消、本机队列压缩、未识别事项保留、授权前不上传和重复打开通过。');
+
+  await activate(a, 'japan');
+  await at(a, 0);
+  assert(!(await item(a, 'charger').isChecked()));
+  await item(a, 'adapter').click();
+  await at(a, 1);
+  await at(b, 3);
+  assert(!(await item(b, 'adapter').isChecked()));
+  await activate(b, 'japan');
+  await at(b, 1);
+  assert(await item(b, 'adapter').isChecked());
+  assert(!(await item(b, 'charger').isChecked()));
+  console.log('日本和济州岛两个同名同 ID 项目保持独立，版本和通知按旅行区分。');
+
+  await Promise.all([a, b].map(p => p.goto(path.jeju)));
+  await Promise.all([a, b].map(p => at(p, 3)));
+  // Close the WebKit page and launch a fresh one offline with the same site storage.
+  const context = b.context();
+  await context.setOffline(true);
+  await panel(b).getByText(/离线/).waitFor();
+  await item(b, 'toothpaste').click();
+  await panel(b).getByText(/待上传 1 条/).waitFor();
+  await b.close();
+  const reopened = await context.newPage();
+  reopened.setDefaultTimeout(12000);
+  reopened.on('pageerror', e => errors.push(e.name));
+  await reopened.goto(path.jeju);
+  await panel(reopened).getByText(/离线.*待上传 1 条/).waitFor();
+  assert(await item(reopened, 'toothpaste').isChecked());
+  assert.equal(await counts('jeju'), 3);
+  drop = true;
+  await context.setOffline(false);
+  await Promise.all([a, reopened].map(p => at(p, 4)));
+  assert(!drop);
+  assert.equal(tripWrites.length, 6);
+  assert.equal(tripWrites.at(-1)!.id, tripWrites.at(-2)!.id);
+  assert(await item(a, 'toothpaste').isChecked());
+  await reopened.reload();
+  await at(reopened, 4);
+  assert.equal(await counts('jeju'), 4);
+  assert.equal(await counts('japan'), 1);
+  assert.equal(errors.length, 0, errors.join());
+  assert.deepEqual(unexpected, []);
+  console.log('WebKit 断网关闭页面后离线重开、重连补传、提交后丢失回执、原 ID 重试只入库一次通过。');
+
+  // A separate, disposable profile tests a real browser process restart.
+  const profile = await mkdtemp(join(tmpdir(), 'trip-guide-cold-start-'));
+  const launchProfile = (offline: boolean) => chromium.launchPersistentContext(profile, {
+    ...launch, offline, ignoreHTTPSErrors: true, args: ['--ignore-certificate-errors'],
+  });
+  let profileContext = await launchProfile(false);
+  try {
+    const original = profileContext.pages()[0];
+    original.setDefaultTimeout(12000);
+    await original.goto(site);
+    await original.getByText('基础阅读已就绪', { exact: true }).waitFor();
+    await button(original, '设置').click();
+    await button(original, '使用 GitHub 登录').click();
+    await synced(original);
+    await activate(original, 'japan');
+    await at(original, 1);
+    await profileContext.setOffline(true);
+    await panel(original).getByText(/离线/).waitFor();
+    await item(original, 'charger').click();
+    await panel(original).getByText(/待上传 1 条/).waitFor();
+    await profileContext.close();
+    profileContext = await launchProfile(true);
+    const cold = profileContext.pages()[0];
+    cold.setDefaultTimeout(12000);
+    await cold.goto(path.japan);
+    await panel(cold).getByText(/离线.*待上传 1 条/).waitFor();
+    assert(await item(cold, 'charger').isChecked());
+    assert(await item(cold, 'adapter').isChecked());
+    assert.equal(await counts('japan'), 1);
+    await cold.goto(site + '#/');
+    await profileContext.setOffline(false);
+    await a.goto(path.japan);
+    await at(a, 2);
+    assert(await item(a, 'charger').isChecked());
+    await cold.goto(path.japan);
+    await at(cold, 2);
+    assert.equal(await counts('japan'), 2);
+    assert.equal(await counts('jeju'), 4);
+    console.log('Chromium 进程完全退出、同一临时配置断网启动、回到首页联网补传和另一端接收通过。');
+  } finally {
+    await profileContext.close();
+    await rm(profile, { recursive: true, force: true });
+  }
+  assert.deepEqual(unexpected, []);
 } finally {
   await Promise.all(browsers.map(b => b.close()));
   tunnel.close();

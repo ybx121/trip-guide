@@ -25,7 +25,7 @@ export function edit(state: Replica, item: ItemId, checked: boolean, resolve: bo
 export function acknowledge(state: Replica, result: DemoResponse) {
   const { board, receipt } = result;
   const sent = state.sending;
-  if (board.version < (state.board?.version ?? 0) || (receipt?.id !== sent?.id) ||
+  if ((state.board && state.board.trip !== board.trip) || board.version < (state.board?.version ?? 0) || (receipt?.id !== sent?.id) ||
       (receipt && receipt.version > board.items[sent!.item].version)) {
     throw new Error('清单回执或版本不匹配，保留本机操作。');
   }
