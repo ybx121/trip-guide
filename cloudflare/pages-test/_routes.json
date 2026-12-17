@@ -9,7 +9,9 @@
     "/v1/auth/logout",
     "/v1/auth/github/callback",
     "/v1/devices",
-    "/v1/devices/*"
+    "/v1/devices/*",
+    "/v1/trips/demo-island/operations",
+    "/v1/trips/demo-island/notifications"
   ],
   "exclude": []
 }

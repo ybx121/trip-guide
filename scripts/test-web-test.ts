@@ -208,6 +208,9 @@ try {
           unexpected.push(url.origin);
           return route.abort();
         }
+        // Intercepted requests buffer the whole response, so emulate a
+        // network where live notifications are unavailable.
+        if (url.pathname.endsWith('/notifications')) return route.abort();
         const api = url.pathname.startsWith('/v1/');
         const requestHeaders = await request.allHeaders();
         if (api) {
@@ -227,6 +230,7 @@ try {
               method: request.method(), headers: requestHeaders, body: request.postData() ?? undefined,
             }),
             env: {
+              DEMO_CHECKLIST_ENABLED: 'true',
               AUTH_PROXY_ENABLED: login ? settings.env.production.vars.AUTH_PROXY_ENABLED : 'false',
               AUTH_TEST: { async fetch(input) {
                 const upstream = await worker.fetch(input.url, input.method, Object.fromEntries(input.headers),
@@ -276,7 +280,7 @@ try {
       await page.goto(website);
       await page.reload();
       const panel = await settingsPanel(page);
-      const signedIn = '已登录测试环境 · 内容同步尚未开放';
+      const signedIn = '已登录测试环境 · 仅同步合成清单';
       const font = panel.getByRole('combobox', { name: '正文' });
       assert.equal(await font.inputValue(), '');
       await font.selectOption('song');
@@ -305,16 +309,24 @@ try {
       assert.equal(page.url(), website + '#/');
       assert.equal(await page.evaluate(() => sessionStorage.getItem('trip-guide-auth-test/attempt')), null);
       assert.equal(await page.evaluate(() => localStorage.getItem('trip-guide/fonts')), '{"body":"kai"}');
+      const initialRefreshes = refreshes;
       const tabs = await Promise.all([context.newPage(), context.newPage()]);
       await Promise.all(tabs.map(async tab => {
         await tab.goto(website);
-        await (await settingsPanel(tab)).getByText(signedIn).waitFor();
+        const other = await settingsPanel(tab);
+        await other.getByText(signedIn).waitFor();
+        await other.getByText('已同步', { exact: true }).waitFor();
       }));
       await Promise.all(tabs.map(tab => tab.close()));
       const before = refreshes;
+      assert.equal(before - initialRefreshes, 2, '每个新标签只续期一次');
       loseNextResponse = true;
       await page.reload();
-      await (await settingsPanel(page)).getByText(/会话已失效/).waitFor();
+      await (await settingsPanel(page)).getByText(/会话已失效/).waitFor().catch(async err => {
+        console.error('renewals', refreshes - before, 'signed out', await panel.getByText('尚未授权').count(),
+          'signed in', await panel.getByText(signedIn).count());
+        throw err;
+      });
       await page.reload();
       await (await settingsPanel(page)).getByText('尚未授权').waitFor();
       assert.equal(refreshes, before + 1);
@@ -325,7 +337,7 @@ try {
       const names = await page.evaluate(async () => (await indexedDB.databases()).map(db => db.name));
       assert(names.includes('trip-guide-local-test') && names.includes('trip-guide-auth-test'));
       assert(!names.some(name => ['trip-guide-local', 'trip-guide-ledger', 'trip-guide-auth-mock'].includes(name!)));
-      assert(calls.every(path => path.startsWith('/v1/auth/') || path === '/v1/devices'));
+      assert(calls.every(path => path.startsWith('/v1/auth/') || path === '/v1/devices' || path === '/v1/trips/demo-island/operations'));
       assert.deepEqual(unexpected, []);
       assert.deepEqual(errors, []);
       console.log(engine.name(), '通过 Pages 转发的静态版切换、双登录、存储隔离、多标签续期、丢失回执和回退通过。');

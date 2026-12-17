@@ -1,3 +1,5 @@
+import { checklistPanel } from './demo-checklist';
+import { pendingCount, replica } from '../sync/store';
 import { localIdentity, takeAuthNotice } from '../auth/client';
 import { environmentLabel, mockPreview, testLogin } from '../auth/runtime';
 import type { Device } from '../auth/protocol';
@@ -27,8 +29,23 @@ export function personalSyncSettings() {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   panel.append(element('p', 'ledger-muted', environmentLabel));
-  if (testLogin) panel.append(element('p', 'ledger-muted', '使用真实 GitHub 身份，旅行内容仅限测试。不会上传清单或账本。'));
+  if (testLogin) panel.append(element('p', 'ledger-muted', '使用真实 GitHub 身份。仅下方合成清单参与同步，原旅行资料留在本机。'));
   panel.append(controls, feedback);
+  const demo = element('div');
+  panel.append(demo);
+  let connected: string | undefined;
+  let panelLife: AbortController | undefined;
+  function attach(device?: string) {
+    if (!testLogin || connected === device || signal.aborted) return;
+    panelLife?.abort();
+    connected = device;
+    demo.replaceChildren();
+    if (device) {
+      panelLife = new AbortController();
+      demo.append(checklistPanel(device, panelLife.signal));
+    }
+  }
+  signal.addEventListener('abort', () => panelLife?.abort(), { once: true });
   // Closing the home settings also releases its focus and connectivity listeners.
   queueMicrotask(() => panel.closest('dialog')?.addEventListener('close', () => lifecycle.abort(), { once: true }));
 
@@ -43,6 +60,7 @@ export function personalSyncSettings() {
   const run = (task: () => Promise<void>) => () => void perform(task);
 
   function showLogin() {
+    attach();
     controls.replaceChildren(element('p', '', '尚未授权'));
     const pairUrl = client!.pendingPair();
     if (pairUrl) {
@@ -76,7 +94,8 @@ export function personalSyncSettings() {
   }
 
   function showDevices(devices: Device[]) {
-    controls.replaceChildren(element('p', '', testLogin ? '已登录测试环境 · 内容同步尚未开放' : '此设备已授权'));
+    attach(devices.find(row => row.current)?.id);
+    controls.replaceChildren(element('p', '', testLogin ? '已登录测试环境 · 仅同步合成清单' : '此设备已授权'));
     const list = element('ul', 'personal-devices');
     for (const device of devices) {
       const row = element('li');
@@ -97,7 +116,8 @@ export function personalSyncSettings() {
 
   function logoutButton() {
     return action('退出登录', run(async () => {
-      const pending = await localTransaction(['pending'], 'readonly', async tx =>
+      const demoPending = connected ? pendingCount(await replica(connected)) : 0;
+      const pending = demoPending + await localTransaction(['pending'], 'readonly', async tx =>
         await requestValue(tx.objectStore('pending').count()));
       controls.replaceChildren(element('p', '', `本机有 ${pending} 条待上传操作。退出后仍会保留在本机。`),
         action('确认退出', run(async () => {
@@ -114,6 +134,7 @@ export function personalSyncSettings() {
       if (signal.aborted) return;
       if (session.status === 'signed-in') showDevices(session.devices);
       else if (session.status === 'offline') {
+        attach(await client!.checklist?.current());
         controls.replaceChildren(element('p', '', '当前会话待核验'), action('重试', run(draw)), logoutButton());
         feedback.textContent = '暂时无法核验会话，请联网后重试。';
       } else {

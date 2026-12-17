@@ -6,6 +6,8 @@
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "SIGNALS", "class_name": "ChecklistSignals" }] },
+  "exports": { "ChecklistSignals": { "type": "durable-object", "storage": "sqlite" } },
   "d1_databases": [
     {
       "binding": "DB",
@@ -22,6 +24,7 @@
     "GITHUB_CLIENT_ID": "Ov23liJ8yRbTCiWHii0w",
     "GITHUB_REDIRECT_URI": "https://trip-guide-test-ybx121.pages.dev/v1/auth/github/callback",
     "GITHUB_ALLOWED_USER_ID": "148679092",
-    "AUTH_ENABLED": "true"
+    "AUTH_ENABLED": "true",
+    "DEMO_CHECKLIST_ENABLED": "true"
   }
 }

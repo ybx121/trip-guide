@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { demoResponse } from '../src/sync/demo';
 import { localWorker } from './support/local-worker';
 import { testConfig as cfg } from '../src/auth/test-site';
 import { digest, random } from '../server/auth/github';
@@ -169,6 +170,64 @@ try {
   assert.equal((await post('auth/finish', candidate)).status, 200);
   assert(await readSession());
   console.log('过期拒绝、损坏验证材料拒绝、D1 写入中断整体回滚和恢复通过。');
+
+  const first = await enroll(), second = await enroll();
+  const auth = (g: Grant) => ({ Authorization: 'Bearer ' + g.access });
+  const ops = 'trips/demo-island/operations', stream = 'trips/demo-island/notifications';
+  const request = (g: Grant, operation?: object) => post(ops, { protocol: 1, operation }, auth(g));
+  const apply = async (g: Grant, operation?: object) => {
+    const res = await request(g, operation);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    return demoResponse.parse(await res.json());
+  };
+  const change = (item: string, base: number, checked: boolean, action = 'edit') =>
+    ({ item, base, checked, action, id: crypto.randomUUID() });
+  assert.equal((await post(ops, { protocol: 1 })).status, 401);
+  assert.equal((await post(stream, { protocol: 1 })).status, 401);
+  assert.equal((await post(ops, { protocol: 1, ledger: {} }, auth(first))).status, 400);
+  assert.equal((await request(first, change('prep-check-passport', 0, true))).status, 400);
+  assert.equal((await request(first, change('hat', 1, true))).status, 409);
+  assert.equal((await apply(first)).board.version, 0);
+  const watch = await post(stream, { protocol: 1 }, auth(second));
+  assert.equal(watch.status, 200);
+  const reader = watch.body!.getReader();
+  async function hint() {
+    const { value } = await reader.read();
+    assert.equal(new TextDecoder().decode(value), 'data: check\n\n');
+  }
+  await hint();
+  const one = change('hat', 0, true);
+  const saved = await apply(first, one);
+  await hint();
+  assert.equal(saved.board.version, 1);
+  assert.deepEqual(await apply(first, one), saved);
+  assert.equal((await request(first, { ...one, checked: false })).status, 409);
+  assert.equal((await request(second, one)).status, 409);
+  assert.equal((await apply(second, change('hat', 0, true))).board.version, 1);
+  const conflict = await apply(second, change('hat', 0, false));
+  assert.equal(conflict.receipt?.outcome, 'conflict');
+  assert.deepEqual(conflict.board.items.hat, { checked: true, version: 2, conflict: true });
+  const choices = await Promise.all([apply(first, change('hat', 2, true, 'resolve')),
+    apply(second, change('hat', 2, false, 'resolve'))]);
+  assert.deepEqual(choices.map(c => c.receipt?.outcome).sort(), ['applied', 'stale']);
+  await Promise.all([apply(first, change('coat', 0, false)), apply(second, change('bottle', 0, true))]);
+  const merged = await apply(second);
+  assert.equal(merged.board.version, 5);
+  assert.equal(merged.board.items.coat.checked, false);
+  assert.equal(merged.board.items.bottle.checked, true);
+  await reader.cancel();
+  await api.restart();
+  assert.deepEqual(await apply(first), merged);
+  assert.equal((await post('devices/' + second.deviceId + '/revoke', {}, auth(first))).status, 200);
+  assert.equal((await request(second, change('camera', 0, true))).status, 401);
+  assert.equal((await post(stream, { protocol: 1 }, auth(second))).status, 401);
+  assert.deepEqual(await apply(first), merged);
+  await api.restart({ DEMO_CHECKLIST_ENABLED: 'false' });
+  assert.equal((await request(first)).status, 404);
+  assert.equal((await device(first)).status, 200);
+  await api.restart();
+  console.log('合成清单通知、回执、并发、冲突、重启、撤销、独立关闭与账本隔离通过。');
 
   const installation = random(16);
   for (let i = 0; i < 4; i++) await begin(installation);

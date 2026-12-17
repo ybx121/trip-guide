@@ -1,5 +1,5 @@
 import trips from 'virtual:trip-guide';
-import { authSandbox, environmentLabel, identityBuild, takeIdentityReturn, testLocationValid, testSite } from './auth/runtime';
+import { authSandbox, environmentLabel, identityBuild, takeIdentityReturn, testLogin, testLocationValid, testSite } from './auth/runtime';
 import { parseRoute } from './router';
 import { applyFonts, settingsPanel } from './settings';
 import { renderHome } from './views/home';
@@ -139,11 +139,14 @@ root.addEventListener('contextmenu', event => {
 
 window.addEventListener('hashchange', render);
 render();
-if (identityBuild && authReturn) {
-  void import('./auth/client').then(async ({ handleIdentityReturn }) => {
+async function startIdentity() {
+  if (authReturn) {
+    const { handleIdentityReturn } = await import('./auth/client');
     if (await handleIdentityReturn(authReturn) && !parseRoute(location.hash).trip) openHomeSettings();
-  });
+  }
+  if (testLogin) (await import('./sync/client')).resumeChecklist();
 }
+if (identityBuild) void startIdentity();
 
 void registerOffline(async () => {
   if (document.querySelector('.ledger-dialog[open]')) return '请先保存并关闭当前窗口，再更新。';

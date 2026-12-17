@@ -21,12 +21,13 @@ describe('独立测试站的构建与身份边界', () => {
     expect(site).not.toHaveProperty('d1_databases');
     expect(api.name).toBe('trip-guide-sync-test');
     expect(site.env).toEqual({
-      production: { vars: { AUTH_PROXY_ENABLED: 'true' }, services: [{ binding: 'AUTH_TEST', service: api.name }] },
+      production: { vars: { AUTH_PROXY_ENABLED: 'true', DEMO_CHECKLIST_ENABLED: 'true' }, services: [{ binding: 'AUTH_TEST', service: api.name }] },
       preview: { services: [] },
     });
     expect(routes).toEqual({ version: 1, include: [
       '/health', '/v1/auth/start', '/v1/auth/cancel', '/v1/auth/finish', '/v1/auth/refresh', '/v1/auth/logout',
       '/v1/auth/github/callback', '/v1/devices', '/v1/devices/*',
+      '/v1/trips/demo-island/operations', '/v1/trips/demo-island/notifications',
     ], exclude: [] });
     expect(api.workers_dev).toBe(false);
     expect(api.preview_urls).toBe(false);
@@ -39,7 +40,7 @@ describe('独立测试站的构建与身份边界', () => {
     expect(api.vars).toEqual({
       APP_ENV: 'test', APP_ORIGIN: testOrigin, APP_RETURN_URL: testConfig.appReturnUrl,
       GITHUB_CLIENT_ID: testConfig.clientId, GITHUB_REDIRECT_URI: testConfig.redirectUri,
-      GITHUB_ALLOWED_USER_ID: String(testConfig.owner), AUTH_ENABLED: 'true',
+      GITHUB_ALLOWED_USER_ID: String(testConfig.owner), AUTH_ENABLED: 'true', DEMO_CHECKLIST_ENABLED: 'true',
     });
   });
 

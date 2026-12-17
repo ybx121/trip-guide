@@ -63,7 +63,14 @@ await probe('/v1/devices', 403);
 await probe('/v1/devices', unauthenticated, { 'Sec-Fetch-Site': 'same-origin', 'X-Trip-Environment': 'test' }, 'GET');
 await probe('/v1/devices/' + 'x'.repeat(22) + '/revoke', unauthenticated, valid);
 await probe('/v1/auth/start', 405);
-for (const path of ['/v1/events', '/v1/heads', '/v1/sync', '/v1/backups']) await probe(path, 404);
+for (const action of ['operations', 'notifications']) {
+  const path = '/v1/trips/demo-island/' + action;
+  await probe(path, 401, valid);
+  await probe(path, 403, { ...valid, Origin: production });
+  await probe(path, 403, { ...valid, 'X-Trip-Environment': 'production' });
+  await probe(path, 405);
+}
+for (const path of ['/v1/trips/jeju/operations', '/v1/trips/demo-island/ledger', '/v1/events', '/v1/heads', '/v1/sync', '/v1/backups']) await probe(path, 404);
 
 // A browser navigates to this URL without the app's custom headers. Use
 // HTTPS directly so fetch() doesn't rewrite Sec-Fetch-Mode to cors.
@@ -101,4 +108,4 @@ await callback('state=' + state + '&code=synthetic-code&iss=https://example.inva
 await callback('state=' + state + '&error=access_denied&' + issuer + '&' + issuer, 400);
 await callback('state=' + state + '&error=access_denied&error_description=synthetic-denied', invalidInput);
 await callback('state=' + state + '&code=synthetic-code&code=duplicate', 400);
-console.log(enabled ? '测试认证入口已开放，非法请求被拒绝。' : '登录保持关闭。', '来源隔离、回调清理、同步与备份接口关闭检查通过。');
+console.log(enabled ? '测试认证入口已开放，非法请求被拒绝。' : '登录保持关闭。', '来源隔离、回调清理、仅开放合成清单、账本与备份接口关闭检查通过。');

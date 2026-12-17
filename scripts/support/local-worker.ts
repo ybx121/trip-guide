@@ -25,6 +25,7 @@ export async function localWorker() {
     host: '127.0.0.1', cf: false, name: config.name,
     script: result.outputFiles[0].text, modules: true,
     compatibilityDate: config.compatibility_date, compatibilityFlags: config.compatibility_flags,
+    durableObjects: { SIGNALS: { className: 'ChecklistSignals', useSQLite: true } },
     d1Databases: { DB: 'trip-guide-data-test' },
     bindings: {
       ...config.vars, AUTH_ENABLED: 'true', GITHUB_CLIENT_SECRET: 'fixture-only',
@@ -61,7 +62,8 @@ export async function localWorker() {
   const database = () => instance.getD1Database('DB');
   const migrate = async () => {
     const db = await database();
-    const sql = await readFile('server/migrations/0001-test-auth.sql', 'utf8');
+    const sql = (await Promise.all(['0001-test-auth.sql', '0002-demo-checklist.sql'].map(name =>
+      readFile('server/migrations/' + name, 'utf8')))).join('\n');
     const statements = sql.replace(/^--.*$/gm, '').split(';').map(item => item.trim()).filter(Boolean);
     await db.batch(statements.map(statement => db.prepare(statement)));
   };

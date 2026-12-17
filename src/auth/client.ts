@@ -7,6 +7,7 @@ import {
   idPattern, loginLifetime, pairPattern, secretPattern, type Device, type Grant, type LoginMode,
 } from './protocol';
 
+import { demoPath, demoResponse, watchPath, type Operation } from '../sync/demo';
 import { localIdentityEnabled, testLogin } from './runtime';
 const config = testLogin ? testConfig : mockConfig;
 const scope = testLogin ? 'trip-guide-auth-test' : 'trip-guide-auth-mock';
@@ -32,7 +33,7 @@ const vaultSchema = z.strictObject({
 });
 type Vault = z.infer<typeof vaultSchema>;
 type Attempt = z.infer<typeof attemptSchema>;
-type Access = Pick<Grant, 'deviceId' | 'access' | 'accessExpiresAt'> & { version: number };
+type Access = Pick<Grant, 'deviceId' | 'access' | 'accessExpiresAt' | 'refreshExpiresAt'>;
 
 const message: Record<string, string> = {
   wrong_account: '当前 GitHub 账号没有授权。',
@@ -46,7 +47,7 @@ const message: Record<string, string> = {
   auth_unavailable: '暂时无法核验会话，请联网后重试。',
 };
 
-class RequestError extends Error {
+export class RequestError extends Error {
   constructor(readonly code: string) {
     super(Object.hasOwn(message, code) ? message[code] : '身份验证请求无法完成，请重试。');
   }
@@ -146,7 +147,7 @@ function createClient() {
       await request('/v1/auth/logout', ok, { installation: vault.installation, refresh: credential.refresh }).catch(() => {});
       throw error;
     }
-    memory = { access, accessExpiresAt, deviceId: grant.deviceId, version: vault.version };
+    memory = { access, accessExpiresAt, deviceId: grant.deviceId, refreshExpiresAt: grant.refreshExpiresAt };
     return access;
   }
 
@@ -163,7 +164,10 @@ function createClient() {
       await clear(vault);
       throw new RequestError('session_inactive');
     }
-    if (!force && memory && memory.version === vault.version && memory.deviceId === credential.deviceId &&
+    // Another tab rotating the single-use refresh token does not invalidate
+    // this tab's access token. Sign-out and new grants also clear it via the channel.
+    if (!force && memory && memory.refreshExpiresAt === credential.refreshExpiresAt &&
+        memory.deviceId === credential.deviceId &&
         memory.accessExpiresAt > Date.now() + 15_000) return memory.access;
     if (!navigator.onLine) throw new RequestError('auth_unavailable');
     // Retire the single-use credential under the Web Lock before sending it.
@@ -183,9 +187,10 @@ function createClient() {
     }
   }
 
-  function authorized<T>(run: (access: string) => Promise<T>) {
+  function authorized<T>(run: (access: string) => Promise<T>, device?: string) {
     return locked(async () => {
       const vault = await readVault();
+      if (device && vault.credential?.deviceId !== device) throw new RequestError('session_inactive');
       const access = await obtainAccess(vault);
       try { return await run(access); }
       catch (error) {
@@ -299,8 +304,32 @@ function createClient() {
     });
   }
 
+  const checklist = testLogin ? {
+    async current() {
+      return locked(async () => {
+        const saved = (await readVault()).credential;
+        return saved && saved.refreshExpiresAt > Date.now() ? saved.deviceId : undefined;
+      });
+    },
+    exchange: (device: string, operation?: Operation) => authorized(access =>
+      request(demoPath, demoResponse, { protocol: 1, operation }, access), device),
+    subscribe: (device: string, signal: AbortSignal) => authorized(async access => {
+      if (!localIdentityEnabled()) throw new RequestError('wrong_environment');
+      const response = await fetch(new URL(watchPath, config.apiOrigin), {
+        method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error', signal,
+        referrerPolicy: 'no-referrer', body: JSON.stringify({ protocol: 1 }),
+        headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json', 'X-Trip-Environment': 'test' },
+      });
+      if (response.status === 401) throw new RequestError('session_inactive');
+      if (!response.ok || !response.body || response.headers.get('content-type') !== 'text/event-stream') {
+        throw new RequestError('auth_unavailable');
+      }
+      return response.body.getReader();
+    }, device),
+  } : undefined;
+
   return {
-    events, begin, cancel, pendingPair: () => {
+    checklist, events, begin, cancel, pendingPair: () => {
       const attempt = activeAttempt();
       return attempt?.mode === 'pair' ? authorizationUrl(attempt.authorizationUrl) : undefined;
     },

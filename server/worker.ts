@@ -1,9 +1,12 @@
-import type { D1Database } from '@cloudflare/workers-types';
+import type { D1Database, DurableObjectNamespace } from '@cloudflare/workers-types';
 import { validateAuthConfig } from '../src/auth/config';
 import { testConfig, testOrigin } from '../src/auth/test-site';
 import { d1Auth } from './auth/d1';
 import { githubProvider } from './auth/github';
 import { authRoutes, callbackPage, privateHeaders } from './auth/routes';
+import { checklistService } from './demo-checklist';
+import { demoPath, watchPath } from '../src/sync/demo';
+export { ChecklistSignals } from './demo-checklist';
 
 export type TestBindings = {
   APP_ENV: string;
@@ -13,6 +16,8 @@ export type TestBindings = {
   GITHUB_REDIRECT_URI: string;
   GITHUB_ALLOWED_USER_ID: string;
   AUTH_ENABLED?: string;
+  DEMO_CHECKLIST_ENABLED?: string;
+  SIGNALS?: DurableObjectNamespace;
   DB?: D1Database;
   GITHUB_CLIENT_SECRET?: string;
   SESSION_SECRET?: string;
@@ -33,7 +38,8 @@ export default {
     if (url.pathname === '/health' && request.method === 'GET' && !url.search) {
       return Response.json({ ok: true }, { headers: privateHeaders });
     }
-    if (!/^\/v1\/(?:auth\/|devices(?:\/|$))/.test(url.pathname)) {
+    const demo = env.DEMO_CHECKLIST_ENABLED === 'true' && env.SIGNALS;
+    if (!(demo && (url.pathname === demoPath || url.pathname === watchPath)) && !/^\/v1\/(?:auth\/|devices(?:\/|$))/.test(url.pathname)) {
       return new Response(null, { status: 404, headers: privateHeaders });
     }
     if (env.AUTH_ENABLED !== 'true' || !env.DB || !env.GITHUB_CLIENT_SECRET?.trim() ||
@@ -48,7 +54,7 @@ export default {
       }, testOrigin);
       const provider = githubProvider(config, env.GITHUB_CLIENT_SECRET, { approvedTestOrigin: testOrigin });
       const service = await d1Auth(env.DB, config, provider, env.SESSION_SECRET);
-      return await authRoutes(config, service)(request);
+      return await authRoutes(config, service, demo ? checklistService(env.DB, demo) : undefined)(request);
     } catch {
       // No logging of callback URLs, SQL values or upstream error bodies.
       return unavailable(url);

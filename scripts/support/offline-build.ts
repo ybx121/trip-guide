@@ -51,6 +51,10 @@ export function offlineBuild(standardPdf: boolean) {
       };
       files.set('index.html', 'core');
       shell('index.html');
+      // Test login and its outbox must also start offline without a PDF pack.
+      if (config.mode === 'web-test-auth') {
+        for (const key of entry.dynamicImports ?? []) if (key !== 'src/pdf/create.ts') shell(key);
+      }
       const pdf = Object.keys(graph).find(key => graph[key].isDynamicEntry && key === 'src/pdf/create.ts');
       if (!pdf || ![...core].some(key => graph[key].dynamicImports?.includes(pdf))) {
         throw new Error('找不到本机 PDF 生成入口');
