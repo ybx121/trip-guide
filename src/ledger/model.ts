@@ -143,10 +143,10 @@ export function balances(ledger: Ledger): Balance[] {
   return [...rows.values()];
 }
 
-export function suggestTransfers(rows: Balance[]): Transfer[] {
+export function suggestTransfers(rows: Balance[], compareIds = (a: string, b: string) => a.localeCompare(b)): Transfer[] {
   const debtors = rows.filter(row => row.balance < 0).map(row => ({ id: row.member.id, remaining: -row.balance }));
   const creditors = rows.filter(row => row.balance > 0).map(row => ({ id: row.member.id, remaining: row.balance }));
-  const largest = (a: { remaining: number; id: string }, b: typeof a) => b.remaining - a.remaining || a.id.localeCompare(b.id);
+  const largest = (a: { remaining: number; id: string }, b: typeof a) => b.remaining - a.remaining || compareIds(a.id, b.id);
   const transfers: Transfer[] = [];
   while (debtors.length && creditors.length) {
     const debtor = debtors.sort(largest)[0];

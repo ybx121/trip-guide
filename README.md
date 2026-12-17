@@ -11,6 +11,8 @@
 
 [跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果和[原测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)。当前测试入口已固定为 Pages，详见[真实登录验收](docs/manual-acceptance-checklist.md#test-device-sessions)和[旅行清单联调记录](docs/releases/v0.8.0-beta.7-trip-checklists.md)。正式版继续使用 GitHub Pages，等跨设备同步和备份恢复均验证通过后再迁移到 Cloudflare。
 
+**设计评审 · 2026-12-18**　[跨设备同步设计 v0.4.0 · 账本专题](design/trip-guide-sync-design-v0.4.0.md) 补充金额精度、重复记账、编辑冲突、删除和 AA 结清的处理规则与验收用例。设计版本独立于应用版本，测试站尚未开启账本同步。
+
 ## 本地预览
 
 需要 Node.js 20.19 或更新版本。首次生成字体时还需 Python 3.10 或更新版本（含 `venv`），以及能访问 GitHub 和 PyPI 的网络。后续构建复用本地缓存。
@@ -27,6 +29,19 @@ npm run dev -- --host
 运行 `npm run dev:auth`，打开 [本机模拟预览](http://127.0.0.1:5174/)，进入「首页 → 设置 → 个人同步」。可模拟本人授权、其他账号、取消和配对码登录，也可用独立浏览器配置创建第二台合成设备，验证撤销授权。
 
 模拟预览使用隔离的浏览器存储及进程内会话，适合用合成资料测试。普通预览沿用 v0.5.0 的本机账本、清单和队列。结束模拟服务后可运行 `npm run test:auth:browser`，由测试临时启动回环预览并用 Chromium 和 WebKit 验证授权流程。
+
+## 账本同步本地验证
+
+按[账本设计的前三个阶段](design/trip-guide-sync-design-v0.4.0.md#acceptance)，装好项目依赖和 Playwright 的 Chromium、WebKit 后运行 `npm run test:ledger:local`。只用合成数据和临时浏览器配置，无需登录、启动站点或配置云端凭据。应用页面未接入这些模块。
+
+- [金额与历史兼容测试](tests/ledger-amount.test.ts)核对格式 1、2 的人民币、韩元、日元、逐笔舍入、历史汇率、成员余额和结清中间值。未知币种或不能无损转换的金额会暂停处理。
+- [双设备重放测试](tests/ledger-replay.test.ts)使用[本地模拟端](scripts/support/ledger-lab.ts)和两个独立设备库。覆盖回执丢失后重发 10 次、写入中断、同一预付项目重复转记和删除后的旧编辑。发生分歧时保留待核对操作及其后续修改。
+- [第三阶段并发测试](tests/ledger-concurrency.test.ts)交换两端提交顺序，核对独立字段合并、金额和分摊冲突、删除与编辑、冲突解决、重复结清与撤销、过期建议、平账后补传及事务回滚。只运行这一组可用 `npm test -- tests/ledger-concurrency.test.ts`。
+- [浏览器验证](scripts/test-ledger-browser.ts)在每个引擎中重启四次，通过 IndexedDB 核对离线队列、回执丢失、删除冲突、另建新记录、并发结清与撤销、旧建议重放。浏览器页面由测试脚本在本地提供，未验证 iPad 真机或线上网络。
+
+**第三阶段 · 2026-12-18**　[并发合并](src/sync/ledger/merge.ts)比较共同原值和两端修改。候选记录不参与合计。保留已删除记录的修改时须另建新 ID。模拟设备在联网且本机无待上传时才能提交[冲突选择、结清或撤销](src/sync/ledger/decisions.ts)。结清和撤销还要求 AA 开启、没有未决冲突，提交时再次核对账本版本。同一建议只可使用一次，撤销后再次结清须重新确认新建议。合成旧账的历史转账只参与计算，撤销仅覆盖实验中新确认的结清。
+
+已平账的样例中，甲先替乙支付 2.00 元，乙转给甲 2.00 元后所有余额为零。补传乙替丙垫付的 0.75 元后，原转账保留，旅行支出为 2.75 元，只需丙向乙支付 0.75 元。本地模拟端不能获知另一台设备尚未上传的消费。云端账本及备份恢复仍未接入。
 
 ## 独立测试站与 Worker 验证
 
