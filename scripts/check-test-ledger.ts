@@ -30,13 +30,16 @@ async function connect<T>(run: (env: Env, call: Exchange) => Promise<T>) {
     const { DB, PROBE, DEFAULT } = proxy.env;
     const marker = await DB.prepare('SELECT environment, owner_id, client_id, schema_version FROM auth_context WHERE singleton=1').first();
     assert.deepEqual(marker, { environment: 'test', owner_id: testConfig.owner, client_id: testConfig.clientId, schema_version: 1 });
+    // The CLI is not a browser origin. The default entrypoint must reject
+    // this request; the isolated named service does not accept a user session.
     const send = (service: Binding, trip: 'jeju' | 'japan', body: object) => service.fetch(testConfig.apiOrigin + ledgerPath(trip), {
-      method: 'POST', headers: { Origin: testConfig.appOrigin, 'Content-Type': 'application/json', 'X-Trip-Environment': 'test' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trip-Environment': 'test' },
       body: JSON.stringify(body), redirect: 'manual',
     });
     const input = { protocol: 1, trip: 'jeju' };
     const unauth = await send(DEFAULT, 'jeju', input);
-    assert.equal(unauth.status, 401, '默认入口必须校验设备会话');
+    assert.equal(unauth.status, 403);
+    assert.deepEqual(await unauth.json(), { error: 'wrong_origin' });
     assert.equal((await send(PROBE, 'japan', input)).status, 400, '路径与旅行不符');
     assert.equal((await send(PROBE, 'jeju', { ...input, ledger: {} })).status, 400, '拒绝任意账本');
     const call: Exchange = async (trip, command, expected = 200) => {
