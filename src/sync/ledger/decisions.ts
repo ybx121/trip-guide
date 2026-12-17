@@ -86,7 +86,7 @@ function resolve(book: Book, choice: Extract<Choice, { kind: 'resolve' }>): Book
   return { ...next, revision, conflicts };
 }
 
-function settle(book: Book, proposal: Proposal): Book {
+function settle(book: Book, proposal: Proposal, timestamp: string): Book {
   const prior = book.claims.get(proposal.suggestionId);
   if (prior) {
     if (!sameValue(prior.proposal, proposal)) throw new Error('结清建议内容不匹配');
@@ -98,7 +98,7 @@ function settle(book: Book, proposal: Proposal): Book {
   const id = 's_' + proposal.suggestionId;
   if (book.versions.has(id)) throw new Error('结清 ID 已占用');
   const { from, to, amount } = proposal;
-  const entry: Settlement = { id, type: 'settlement', ts: new Date().toISOString(), from, to, amount, currency: 'CNY', fx: 1 };
+  const entry: Settlement = { id, type: 'settlement', ts: timestamp, from, to, amount, currency: 'CNY', fx: 1 };
   const claims = new Map(book.claims).set(proposal.suggestionId, { proposal, entry });
   const ledger = validateForSync({ ...book.ledger, entries: [...book.ledger.entries, entry] }, book.scope.trip);
   return { ...book, claims, ledger, revision: book.revision + 1, versions: new Map(book.versions).set(id, 1) };
@@ -122,13 +122,13 @@ function undo(book: Book, id: string, basis: number): Book {
   return { ...book, claims, ledger, revision, versions: new Map(book.versions).set(id, 2) };
 }
 
-export function commitDecision(book: Book, request: Decision) {
+export function commitDecision(book: Book, request: Decision, timestamp = new Date().toISOString()) {
   if (request.protocol !== 1 || !request.opId || !sameValue(request.scope, book.scope)) throw new Error('账本范围不匹配');
   const choice = request.decision;
   let next: Book;
   switch (choice.kind) {
     case 'resolve': next = resolve(book, choice); break;
-    case 'settle': next = settle(book, choice.proposal); break;
+    case 'settle': next = settle(book, choice.proposal, timestamp); break;
     case 'undo': next = undo(book, choice.settlementId, choice.basisRevision); break;
     default: throw new Error('未知账本确认操作');
   }

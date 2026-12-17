@@ -1,6 +1,6 @@
 {
   "name": "trip-guide-sync-test",
-  "main": "../server/worker.ts",
+  "main": "../server/test-entry.ts",
   "compatibility_date": "2026-06-01",
   "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "workers_dev": false,
@@ -25,6 +25,8 @@
     "GITHUB_REDIRECT_URI": "https://trip-guide-test-ybx121.pages.dev/v1/auth/github/callback",
     "GITHUB_ALLOWED_USER_ID": "148679092",
     "AUTH_ENABLED": "true",
-    "DEMO_CHECKLIST_ENABLED": "true", "TRIP_CHECKLIST_ENABLED": "true"
+    "DEMO_CHECKLIST_ENABLED": "true", "TRIP_CHECKLIST_ENABLED": "true",
+    "TEST_LEDGER_ENABLED": "true",
+    "TEST_WORKER_VERSION": "0.8.0-beta.8"
   }
 }

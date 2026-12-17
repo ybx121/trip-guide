@@ -45,6 +45,7 @@ describe('独立测试站的构建与身份边界', () => {
       APP_ENV: 'test', APP_ORIGIN: testOrigin, APP_RETURN_URL: testConfig.appReturnUrl,
       GITHUB_CLIENT_ID: testConfig.clientId, GITHUB_REDIRECT_URI: testConfig.redirectUri,
       GITHUB_ALLOWED_USER_ID: String(testConfig.owner), AUTH_ENABLED: 'true', DEMO_CHECKLIST_ENABLED: 'true', TRIP_CHECKLIST_ENABLED: 'true',
+      TEST_LEDGER_ENABLED: 'true', TEST_WORKER_VERSION: '0.8.0-beta.8',
     });
   });
 

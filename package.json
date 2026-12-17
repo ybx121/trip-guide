@@ -27,6 +27,7 @@
     "test:checklist:browser": "tsx scripts/test-checklist-browser.ts",
     "test:web-test": "tsx scripts/test-web-test.ts",
     "check:test-d1": "tsx scripts/check-test-d1.ts",
+    "check:test-ledger": "tsx scripts/check-test-ledger.ts",
     "check:test-link": "tsx scripts/check-test-link.ts",
     "check:connectivity": "tsx scripts/check-connectivity.ts",
     "test:offline:browser": "tsx scripts/test-offline-browser.ts",

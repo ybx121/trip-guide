@@ -5,6 +5,8 @@ import { d1Auth } from './auth/d1';
 import { githubProvider } from './auth/github';
 import { authRoutes, callbackPage, privateHeaders } from './auth/routes';
 import { checklistService } from './demo-checklist';
+import { ledgerTrip } from './synthetic-ledger';
+import { exchangeLedger } from './synthetic-ledger-d1';
 import { scopeFor, testTrips } from '../src/sync/demo';
 export { ChecklistSignals } from './demo-checklist';
 
@@ -18,6 +20,8 @@ export type TestBindings = {
   AUTH_ENABLED?: string;
   DEMO_CHECKLIST_ENABLED?: string;
   TRIP_CHECKLIST_ENABLED?: string;
+  TEST_LEDGER_ENABLED?: string;
+  TEST_WORKER_VERSION?: string;
   SIGNALS?: DurableObjectNamespace;
   DB?: D1Database;
   GITHUB_CLIENT_SECRET?: string;
@@ -40,8 +44,9 @@ export default {
       return Response.json({ ok: true }, { headers: privateHeaders });
     }
     const scope = scopeFor(url.pathname);
+    const ledger = env.TEST_LEDGER_ENABLED === 'true' && ledgerTrip(url.pathname);
     const enabled = (scope === 'demo-island' ? env.DEMO_CHECKLIST_ENABLED : env.TRIP_CHECKLIST_ENABLED) === 'true';
-    if (!(scope && enabled && env.SIGNALS) && !/^\/v1\/(?:auth\/|devices(?:\/|$))/.test(url.pathname)) {
+    if (!ledger && !(scope && enabled && env.SIGNALS) && !/^\/v1\/(?:auth\/|devices(?:\/|$))/.test(url.pathname)) {
       return new Response(null, { status: 404, headers: privateHeaders });
     }
     if (env.AUTH_ENABLED !== 'true' || !env.DB || !env.GITHUB_CLIENT_SECRET?.trim() ||
@@ -62,7 +67,8 @@ export default {
       const reset = hub ? async () => {
         await Promise.all((['demo-island', ...testTrips] as const).map(trip => checklistService(db, hub, trip).reset()));
       } : undefined;
-      return await authRoutes(config, service, lists, reset)(request);
+      return await authRoutes(config, service, lists, reset, ledger ? (token, command) =>
+        exchangeLedger(db, { channel: 'session', token }, ledger, command) : undefined)(request);
     } catch {
       // No logging of callback URLs, SQL values or upstream error bodies.
       return unavailable(url);

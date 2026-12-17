@@ -14,7 +14,7 @@ import config from '../../cloudflare/auth-test.json';
 export async function localWorker() {
   const result = await build({
     entryPoints: [join('cloudflare', config.main)], bundle: true, write: false, format: 'esm',
-    platform: 'neutral', target: 'es2022', external: ['node:*'], mainFields: ['module', 'main'],
+    platform: 'neutral', target: 'es2022', external: ['node:*', 'cloudflare:*'], mainFields: ['module', 'main'],
   });
   const persist = await mkdtemp(join(tmpdir(), 'trip-guide-d1-'));
   const codes = new Map<string, { challenge: string; owner: number }>();
@@ -62,7 +62,7 @@ export async function localWorker() {
   const database = () => instance.getD1Database('DB');
   const migrate = async () => {
     const db = await database();
-    const sql = (await Promise.all(['0001-test-auth.sql', '0002-demo-checklist.sql', '0003-trip-checklists.sql'].map(name =>
+    const sql = (await Promise.all(['0001-test-auth.sql', '0002-demo-checklist.sql', '0003-trip-checklists.sql', '0004-synthetic-ledgers.sql'].map(name =>
       readFile('server/migrations/' + name, 'utf8')))).join('\n');
     const statements = sql.replace(/^--.*$/gm, '').split(';').map(item => item.trim()).filter(Boolean);
     await db.batch(statements.map(statement => db.prepare(statement)));

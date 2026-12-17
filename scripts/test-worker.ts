@@ -4,6 +4,7 @@ import { localWorker } from './support/local-worker';
 import { testConfig as cfg } from '../src/auth/test-site';
 import { digest, random } from '../server/auth/github';
 import type { Grant, StartedLogin } from '../src/auth/protocol';
+import { exercise, type Exchange, type Reply } from './support/ledger-worker-check';
 
 const api = await localWorker();
 const headers = { Origin: cfg.appOrigin, 'Content-Type': 'application/json', 'X-Trip-Environment': 'test' };
@@ -173,6 +174,64 @@ try {
 
   const first = await enroll(), second = await enroll();
   const auth = (g: Grant) => ({ Authorization: 'Bearer ' + g.access });
+  const ledgerURL = (trip: string) => 'test-ledgers/' + trip + '/exchange';
+  const ledger = (g: Grant): Exchange => async (trip, command, expected = 200) => {
+    const response = await post(ledgerURL(trip), { protocol: 1, trip, command }, auth(g));
+    assert.equal(response.status, expected);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return await response.json() as Reply;
+  };
+  const read = { protocol: 1, trip: 'jeju' };
+  assert.equal((await post(ledgerURL('jeju'), read)).status, 401);
+  assert.equal((await post(ledgerURL('other'), read, auth(first))).status, 404);
+  assert.equal((await post(ledgerURL('japan'), read, auth(first))).status, 400);
+  for (const data of [{ channel: 'probe' }, { ledger: {} }, { command: { kind: 'create', slot: 'meal', base: 0,
+    id: crypto.randomUUID(), sample: 'shared', amount: 101 } }]) {
+    assert.equal((await post(ledgerURL('jeju'), { ...read, ...data }, auth(first))).status, 400);
+  }
+  assert.equal((await post(ledgerURL('jeju'), read, { ...auth(first), Origin: 'https://ybx121.github.io' })).status, 403);
+  assert.equal((await post(ledgerURL('jeju'), read, { ...auth(first), 'X-Trip-Environment': 'production' })).status, 403);
+  assert.equal((await post('trips/jeju/ledger', read, auth(first))).status, 404);
+  assert.equal((await post('backups', read, auth(first))).status, 404);
+  const client = ledger(first);
+  const countLedger = async () => (await api.database()).prepare(`SELECT
+    (SELECT count(*) FROM test_ledger_events) AS events,
+    (SELECT count(*) FROM test_ledger_receipts) AS receipts`).first();
+  await (await api.database()).prepare(`CREATE TRIGGER fail_ledger BEFORE INSERT ON test_ledger_receipts
+    BEGIN SELECT RAISE(ABORT, 'local fault'); END`).run();
+  await client('jeju', { kind: 'create', slot: 'meal', base: 0, id: crypto.randomUUID(), sample: 'shared' }, 503);
+  assert.deepEqual(await countLedger(), { events: 0, receipts: 0 });
+  await (await api.database()).prepare('DROP TRIGGER fail_ledger').run();
+  const initial = await exercise(client);
+  await api.restart();
+  assert.deepEqual(await exercise(ledger(second)), initial);
+  assert.deepEqual(await countLedger(), { events: 3, receipts: 3 });
+  const conflictId = crypto.randomUUID();
+  const corrected = { id: crypto.randomUUID(), kind: 'edit', slot: 'meal', sample: 'corrected', base: 1 } as const;
+  await client('jeju', corrected);
+  const ledgerConflict = await ledger(second)('jeju', { ...corrected, id: conflictId, sample: 'fractional' });
+  assert.deepEqual(ledgerConflict.book.conflicts, [{ id: conflictId, confirmedFen: 303, candidateFen: 5778 }]);
+  assert.deepEqual(ledgerConflict.book.suggestions, []);
+  const solved = (await client('jeju', { kind: 'resolve', id: crypto.randomUUID(), conflictId, pick: 'current',
+    basis: ledgerConflict.book.revision })).book;
+  const old = initial.jeju.suggestions[0];
+  await client('jeju', { id: crypto.randomUUID(), kind: 'settle', basis: old.basisRevision, suggestionId: old.suggestionId }, 409);
+  const settle = { kind: 'settle', basis: solved.revision, suggestionId: solved.suggestions[0].suggestionId } as const;
+  const settled = await Promise.all([first, second].map(grant => ledger(grant)('jeju', { ...settle, id: crypto.randomUUID() })));
+  assert.deepEqual(settled.map(r => r.receipt?.outcome).sort(), ['applied', 'unchanged']);
+  const paid = settled[0].book;
+  assert.equal(paid.settlements.length, 1);
+  const undo = { ...settle, kind: 'undo', basis: paid.revision, id: crypto.randomUUID() } as const;
+  const reversed = (await client('jeju', undo)).book;
+  assert.deepEqual(reversed.balances, solved.balances);
+  assert.deepEqual((await client('jeju', { ...settle, id: crypto.randomUUID() })).book, reversed);
+  assert.deepEqual((await client('japan')).book, initial.japan);
+  await api.restart({ TEST_LEDGER_ENABLED: 'false' });
+  assert.equal((await post(ledgerURL('jeju'), read, auth(first))).status, 404);
+  assert.equal((await device(first)).status, 200);
+  await api.restart();
+  assert.deepEqual((await client('jeju')).book, reversed);
+  console.log('合成账本 D1 原子回滚、双端重放、跨旅行同 ID、持久化、冲突、结清与撤销及独立关闭通过。');
   const ops = 'trips/demo-island/operations', stream = 'trips/demo-island/notifications';
   const request = (g: Grant, operation?: object) => post(ops, { protocol: 1, operation }, auth(g));
   const apply = async (g: Grant, operation?: object) => {
@@ -250,6 +309,7 @@ try {
   assert.equal((await post('devices/' + second.deviceId + '/revoke', {}, auth(first))).status, 200);
   assert.equal((await request(second, change('camera', 0, true))).status, 401);
   assert.equal((await tripRequest('jeju', shared, second)).status, 401);
+  await ledger(second)('jeju', undefined, 401);
   assert.deepEqual(await exchangeTrip('jeju', shared), jeju);
   await api.restart({ TRIP_CHECKLIST_ENABLED: 'false' });
   assert.equal((await tripRequest('jeju')).status, 404);
