@@ -1,15 +1,15 @@
 # Trip Guide · 旅行指南
 
 - **[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)** · v0.7.0
-- **[打开 GitHub 登录测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.8.0-beta.5，GitHub 登录、iPad 配对、双设备共存与远程撤销均已验证，内容同步关闭，仅用合成旅行资料
-- [测试认证 Worker](docs/releases/v0.8.0-beta.4-github-login.md) · v0.8.0-beta.4，Cloudflare 版本 `f12a96eb`，绑定测试专用密钥及 D1 `trip-guide-data-test`，认证表结构版本 1
+- **[打开合成清单测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.8.0-beta.6，在「首页 → 设置 → 个人同步」登录后，仅「海岛一日游」四项可跨设备同步
+- [测试认证与清单 Worker](docs/releases/v0.8.0-beta.6-checklist-sync.md#verify) · v0.8.0-beta.6，Cloudflare 版本 `fe024aec`，绑定测试专用密钥及 D1 `trip-guide-data-test`，保留认证表结构版本 1，新增独立合成清单表
 - [打开原静态测试版（Workers）](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
 
 在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。
 
 **已有安装**　用原来的正式版图标联网打开，看到「点击更新」后点一下。若行程提示「需补充资源」，点「重试缺失项」，等到「✓ 已离线」后再断网。正式站与测试站的资料分别保存在各自的设备和浏览器中。
 
-[跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果和[原测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)。当前测试入口已固定为 Pages，详见[真实登录验收与隔离记录](docs/releases/v0.8.0-beta.5-github-callback.md)。正式版继续使用 GitHub Pages，等跨设备同步和备份恢复均验证通过后再迁移到 Cloudflare。
+[跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果和[原测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)。当前测试入口已固定为 Pages，详见[真实登录验收](docs/manual-acceptance-checklist.md#test-device-sessions)和[合成清单联调记录](docs/releases/v0.8.0-beta.6-checklist-sync.md)。正式版继续使用 GitHub Pages，等跨设备同步和备份恢复均验证通过后再迁移到 Cloudflare。
 
 ## 本地预览
 
@@ -30,19 +30,19 @@ npm run dev -- --host
 
 ## 独立测试站与 Worker 验证
 
-使用 Node.js 22.19 或更新版本及 Playwright Chromium、WebKit。运行 `npm run test:phase2` 可检查正式构建、两种测试构建、Workers 入口和 D1 本地持久化。测试只用合成资料和本地 GitHub 替身，无需云端凭据。
+使用 Node.js 22.19 或更新版本及 Playwright Chromium、WebKit。运行 `npm run test:phase2` 可检查正式构建、两种测试构建、Workers 入口和 D1 本地持久化，最后用两个独立浏览器验证双向同步、离线补传、冲突处理和回执丢失重试。测试只用合成资料和本地 GitHub 替身，无需云端凭据。
 
-在[测试站](https://trip-guide-test-ybx121.pages.dev/trip-guide/)的「首页 → 设置 → 个人同步」选「使用 GitHub 登录」。只认可本人账号。已安装的旧测试版先联网点「点击更新」，如提示「需补充资源」，点「重试缺失项」。详细步骤见[本人验收](docs/releases/v0.8.0-beta.5-github-callback.md#acceptance)，真机结果见[双设备登录与远程撤销](docs/manual-acceptance-checklist.md#test-device-sessions)。
+在[测试站](https://trip-guide-test-ybx121.pages.dev/trip-guide/)的「首页 → 设置 → 个人同步」选「使用 GitHub 登录」。只认可本人账号。iPad 可用「使用配对码登录」。旧测试版先联网点「点击更新」。进入「海岛一日游 · 合成清单」后，首次使用请等到显示清单版本再断网。详见[操作步骤](docs/releases/v0.8.0-beta.6-checklist-sync.md#acceptance)和[双设备实测进度](docs/manual-acceptance-checklist.md#test-checklist-sync)。
 
 `npm run build:web-test:auth` 生成实际发布包 `.local-build/web-test-auth/`，与 [Pages Functions 配置](cloudflare/pages-test/wrangler.json)配套。`npm run build:web-test` 仍生成独立的关闭登录包 `.local-build/pages-test/`，用于回归对照。两者都不含 Worker 密钥。
 
-[健康检查](https://trip-guide-test-ybx121.pages.dev/health)只验证服务可达。`npm run check:test-link` 验证线上版本、来源限制、未登录拒绝、回调清理和同步接口关闭。已获 Cloudflare 测试资源访问权限时，`npm run check:test-d1` 只读验证认证表及环境标记。登录开放期间禁用 `--exercise` 写入演练。详见[验证及回退步骤](docs/releases/v0.8.0-beta.5-github-callback.md#verify)。
+[健康检查](https://trip-guide-test-ybx121.pages.dev/health)只验证服务可达。`npm run check:test-link` 验证线上版本、来源限制、未登录拒绝、回调清理、合成清单接口边界和其他业务路径关闭。已获 Cloudflare 测试资源访问权限时，`npm run check:test-d1` 只读验证迁移、表结构及环境标记。登录开放期间禁用 `--exercise` 写入演练。详见[验证及回退步骤](docs/releases/v0.8.0-beta.6-checklist-sync.md#verify)。
 
 ## 本机资料升级
 
 在原浏览器或原主屏幕安装实例打开旅行，v0.5.0 会读取旧账本和清单，把已确认的旧清单键转换为稳定事项 ID。旧数据源保留供核对。迁移遇到读取错误时可重试，早先写入的清单如果无法匹配，会显示在旅行「设置 → 待核对资料」。请在原设备核对笔数、金额和勾选状态，并保留原备份。
 
-清单与账本修改在本机事务提交后生效，旅行设置显示待上传条数。自动同步尚未开放。旧的私人手写保留在原设备，v0.5.0 暂停手写功能。
+各旅行的清单与账本修改在本机事务提交后生效，旅行设置显示待上传条数。这些操作仍只保存在本机，测试站的合成清单使用独立队列。旧的私人手写保留在原设备，v0.5.0 暂停手写功能。
 
 ## 离线安装
 
@@ -96,6 +96,7 @@ npm run preview
 
 ## 版本记录
 
+- 2026-12-17 · [v0.8.0-beta.6 合成清单同步](docs/releases/v0.8.0-beta.6-checklist-sync.md) · 测试 Pages 和 Worker 支持四项清单双向同步、离线补传和冲突确认。原旅行、账本和云端备份未接入。[构建清单](https://5146bb39.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `37ddd544d8812307`
 - 2026-12-17 · [v0.8.0-beta.5 测试站回调修复](docs/releases/v0.8.0-beta.5-github-callback.md) · Pages 校验 GitHub 签发方。首台设备真实登录及刷新续期通过，沿用测试 Worker v0.8.0-beta.4，内容同步关闭。[构建清单](https://bc71e2bb.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `33fd5ec0ccf74ded`
 - 2026-12-17 · [v0.8.0-beta.4 真实 GitHub 登录验收](docs/releases/v0.8.0-beta.4-github-login.md) · 测试 Pages 与 Worker 仅开放本人登录和设备会话管理，内容同步关闭。[构建清单](https://068849d2.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `f86142bffe7dd8cc`
 - 2026-12-17 · [v0.8.0-beta.3 测试 Pages 认证转发](docs/releases/v0.8.0-beta.3-pages-oauth.md) · 测试 Worker 已部署两项密钥。Pages 接入认证、设备管理和回调路径，两个登录开关均关闭。[测试构建清单](https://2b3e30b4.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `073d28f7375d0124`
