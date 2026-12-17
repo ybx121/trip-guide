@@ -190,8 +190,8 @@
   },
   "active": "97e68f2218b7bea3",
   "lastOpenFiles": [
-    "docs/releases/v0.8.0-beta.6-checklist-sync.md",
     "dist/offline-vite-input.json",
+    "docs/releases/v0.8.0-beta.6-checklist-sync.md",
     "tests/checklist-sync.test.ts",
     "scripts/test-checklist-browser.ts",
     "dist/assets/index.es-DOCwmgi5.js",
@@ -225,7 +225,6 @@
     "node_modules/@cloudflare/unenv-preset/README.md",
     "node_modules/event-target-shim/README.md",
     "node_modules/humanize-ms/History.md",
-    "node_modules/combined-stream/Readme.md",
     "dist/assets/cover-3D057B7J.webp",
     "dist/assets/cover-qxKNjZx4.webp",
     "dist/assets/cover-pTqHjuU5.webp",
