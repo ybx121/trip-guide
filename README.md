@@ -2,7 +2,7 @@
 
 - **[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)** · v0.7.0
 - **[打开旅行清单测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.8.0-beta.7，济州岛行前清单和日本测试清单需逐趟开启。仅使用合成状态，保留「海岛一日游」四项独立测试
-- [测试认证与清单 Worker](docs/releases/v0.8.0-beta.7-trip-checklists.md#verify) · v0.8.0-beta.7，Cloudflare 版本 `3a764538`，绑定测试专用密钥及 D1 `trip-guide-data-test`，保留认证表结构版本 1，旅行清单使用迁移 0003
+- [测试认证、清单与合成账本 Worker](docs/releases/v0.8.0-beta.8-synthetic-ledger.md#deployment) · v0.8.0-beta.8，Cloudflare 版本 `5587d7b0`，绑定测试专用密钥及 D1 `trip-guide-data-test`。迁移 0004 新增合成账本操作和回执，Pages 尚未开放账本入口
 - [打开原静态测试版（Workers）](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
 
 在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。
@@ -44,6 +44,8 @@ npm run dev -- --host
 已平账的样例中，甲先替乙支付 2.00 元，乙转给甲 2.00 元后所有余额为零。补传乙替丙垫付的 0.75 元后，原转账保留，旅行支出为 2.75 元，只需丙向乙支付 0.75 元。本地模拟端不能获知另一台设备尚未上传的消费。云端账本及备份恢复仍未接入。
 
 ## 独立测试站与 Worker 验证
+
+**账本第四阶段第一步**　[测试 D1 与 Worker 验收](docs/releases/v0.8.0-beta.8-synthetic-ledger.md#verify)已通过。运行 `npm run check:test-ledger` 可只读复查两趟合成账本。仅使用 Cloudflare 私有验收绑定，登录设备分区独立，未开放真实账本和备份恢复。
 
 使用 Node.js 22.19 或更新版本及 Playwright Chromium、WebKit。运行 `npm run test:phase2` 可检查正式构建、两种测试构建、Workers 入口和 D1 本地持久化，最后用两个独立浏览器验证双向同步、离线补传、冲突处理和回执丢失重试。测试只用合成资料和本地 GitHub 替身，无需云端凭据。
 
@@ -113,6 +115,7 @@ npm run preview
 
 ## 版本记录
 
+- 2026-12-18 · [v0.8.0-beta.8 测试 Worker 合成账本](docs/releases/v0.8.0-beta.8-synthetic-ledger.md) · 测试 D1 迁移 0004，验证操作与回执原子写入、重复提交、持久化及跨旅行同 ID 隔离。前端继续使用 v0.8.0-beta.7。
 - 2026-12-18 · [v0.8.0-beta.7 测试旅行清单](docs/releases/v0.8.0-beta.7-trip-checklists.md) · 济州岛 23 项和日本 2 项隔离测试，支持明确选择后合并历史状态、离线重启、补传与去重。账本和备份恢复未接入。[构建清单](https://6ee3025f.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `df9bc170799d6f63`
 - 2026-12-17 · [v0.8.0-beta.6 合成清单同步](docs/releases/v0.8.0-beta.6-checklist-sync.md) · 测试 Pages 和 Worker 支持四项清单双向同步、离线补传和冲突确认。原旅行、账本和云端备份未接入。[构建清单](https://5146bb39.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `37ddd544d8812307`
 - 2026-12-17 · [v0.8.0-beta.5 测试站回调修复](docs/releases/v0.8.0-beta.5-github-callback.md) · Pages 校验 GitHub 签发方。首台设备真实登录及刷新续期通过，沿用测试 Worker v0.8.0-beta.4，内容同步关闭。[构建清单](https://bc71e2bb.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `33fd5ec0ccf74ded`
