@@ -1,8 +1,8 @@
 # Trip Guide · 旅行指南
 
 - **[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)** · v0.7.0
-- **[打开旅行清单测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.8.0-beta.7，济州岛行前清单和日本测试清单需逐趟开启。仅使用合成状态，保留「海岛一日游」四项独立测试
-- [测试认证、清单与合成账本 Worker](docs/releases/v0.8.0-beta.8-synthetic-ledger.md#deployment) · v0.8.0-beta.8，Cloudflare 版本 `5587d7b0`，绑定测试专用密钥及 D1 `trip-guide-data-test`。迁移 0004 新增合成账本操作和回执，Pages 尚未开放账本入口
+- **[打开同步测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.8.0-beta.9。在首页「设置 → 个人同步 → 打开合成账本」联调济州岛和日本的预设样例。两趟旅行的测试清单仍需逐趟开启
+- [测试认证、清单与合成账本 Worker](docs/releases/v0.8.0-beta.9-synthetic-ledger-pages.md#deployment) · v0.8.0-beta.9，Cloudflare 版本 `4ace9da1`，沿用测试密钥及 D1 `trip-guide-data-test`。真实账本与备份恢复未接入
 - [打开原静态测试版（Workers）](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
 
 在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。
@@ -11,7 +11,7 @@
 
 [跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果和[原测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)。当前测试入口已固定为 Pages，详见[真实登录验收](docs/manual-acceptance-checklist.md#test-device-sessions)和[旅行清单联调记录](docs/releases/v0.8.0-beta.7-trip-checklists.md)。正式版继续使用 GitHub Pages，等跨设备同步和备份恢复均验证通过后再迁移到 Cloudflare。
 
-**设计评审 · 2026-12-18**　[跨设备同步设计 v0.4.0 · 账本专题](design/trip-guide-sync-design-v0.4.0.md) 补充金额精度、重复记账、编辑冲突、删除和 AA 结清的处理规则与验收用例。设计版本独立于应用版本，测试站尚未开启账本同步。
+**设计评审 · 2026-12-18**　[跨设备同步设计 v0.4.0 · 账本专题](design/trip-guide-sync-design-v0.4.0.md) 补充金额精度、重复记账、编辑冲突、删除和 AA 结清的处理规则与验收用例。设计版本独立于应用版本，测试站仅开启预设合成账本同步。
 
 ## 本地预览
 
@@ -32,7 +32,7 @@ npm run dev -- --host
 
 ## 账本同步本地验证
 
-按[账本设计的前三个阶段](design/trip-guide-sync-design-v0.4.0.md#acceptance)，装好项目依赖和 Playwright 的 Chromium、WebKit 后运行 `npm run test:ledger:local`。只用合成数据和临时浏览器配置，无需登录、启动站点或配置云端凭据。应用页面未接入这些模块。
+按[账本设计的前三个阶段](design/trip-guide-sync-design-v0.4.0.md#acceptance)，装好项目依赖和 Playwright 的 Chromium、WebKit 后运行 `npm run test:ledger:local`。只用合成数据和临时浏览器配置，无需登录、启动站点或配置云端凭据。旅行页的本机账本不参与这组测试。
 
 - [金额与历史兼容测试](tests/ledger-amount.test.ts)核对格式 1、2 的人民币、韩元、日元、逐笔舍入、历史汇率、成员余额和结清中间值。未知币种或不能无损转换的金额会暂停处理。
 - [双设备重放测试](tests/ledger-replay.test.ts)使用[本地模拟端](scripts/support/ledger-lab.ts)和两个独立设备库。覆盖回执丢失后重发 10 次、写入中断、同一预付项目重复转记和删除后的旧编辑。发生分歧时保留待核对操作及其后续修改。
@@ -41,9 +41,11 @@ npm run dev -- --host
 
 **第三阶段 · 2026-12-18**　[并发合并](src/sync/ledger/merge.ts)比较共同原值和两端修改。候选记录不参与合计。保留已删除记录的修改时须另建新 ID。模拟设备在联网且本机无待上传时才能提交[冲突选择、结清或撤销](src/sync/ledger/decisions.ts)。结清和撤销还要求 AA 开启、没有未决冲突，提交时再次核对账本版本。同一建议只可使用一次，撤销后再次结清须重新确认新建议。合成旧账的历史转账只参与计算，撤销仅覆盖实验中新确认的结清。
 
-已平账的样例中，甲先替乙支付 2.00 元，乙转给甲 2.00 元后所有余额为零。补传乙替丙垫付的 0.75 元后，原转账保留，旅行支出为 2.75 元，只需丙向乙支付 0.75 元。本地模拟端不能获知另一台设备尚未上传的消费。云端账本及备份恢复仍未接入。
+已平账的样例中，甲先替乙支付 2.00 元，乙转给甲 2.00 元后所有余额为零。补传乙替丙垫付的 0.75 元后，原转账保留，旅行支出为 2.75 元，只需丙向乙支付 0.75 元。本地模拟端不能获知另一台设备尚未上传的消费。真实账本及备份恢复仍未接入。
 
 ## 独立测试站与 Worker 验证
+
+**账本第四阶段第二步**　[测试前端与 Worker](docs/releases/v0.8.0-beta.9-synthetic-ledger-pages.md)支持合成账本双向同步、离线重开补传、冲突裁决和模拟 AA 结清与撤销。见[电脑与 iPad 真机验收进度](docs/manual-acceptance-checklist.md#test-synthetic-ledgers)。
 
 **账本第四阶段第一步**　[测试 D1 与 Worker 验收](docs/releases/v0.8.0-beta.8-synthetic-ledger.md#verify)已通过。运行 `npm run check:test-ledger` 可只读复查两趟合成账本。仅使用 Cloudflare 私有验收绑定，登录设备分区独立，未开放真实账本和备份恢复。
 
@@ -55,7 +57,7 @@ npm run dev -- --host
 
 `npm run build:web-test:auth` 生成实际发布包 `.local-build/web-test-auth/`，与 [Pages Functions 配置](cloudflare/pages-test/wrangler.json)配套。`npm run build:web-test` 仍生成独立的关闭登录包 `.local-build/pages-test/`，用于回归对照。两者都不含 Worker 密钥。
 
-[健康检查](https://trip-guide-test-ybx121.pages.dev/health)只验证服务可达。`npm run check:test-link` 验证线上版本、来源限制、未登录拒绝、回调清理、各测试清单接口边界和其他业务路径关闭。已获 Cloudflare 测试资源访问权限时，`npm run check:test-d1` 只读验证迁移、表结构及环境标记。登录开放期间禁用 `--exercise` 写入演练。详见[验证及回退步骤](docs/releases/v0.8.0-beta.7-trip-checklists.md#verify)。
+[健康检查](https://trip-guide-test-ybx121.pages.dev/health)只验证服务可达。`npm run check:test-link` 验证线上版本、来源限制、未登录拒绝、回调清理、测试清单与合成账本的接口边界，以及真实账本和备份路径关闭。已获 Cloudflare 测试资源访问权限时，`npm run check:test-d1` 只读验证迁移、表结构及环境标记。登录开放期间禁用 `--exercise` 写入演练。详见[验证及回退步骤](docs/releases/v0.8.0-beta.9-synthetic-ledger-pages.md#verify)。
 
 ## 本机资料升级
 
@@ -115,6 +117,7 @@ npm run preview
 
 ## 版本记录
 
+- 2026-12-18 · [v0.8.0-beta.9 测试前端合成账本](docs/releases/v0.8.0-beta.9-synthetic-ledger-pages.md) · Pages 与 Worker 配套发布。原测试版联网点「点击更新」，沿用登录和测试 D1，无需迁移。[构建清单](https://e17f23a2.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `ec338753be0f19ea`
 - 2026-12-18 · [v0.8.0-beta.8 测试 Worker 合成账本](docs/releases/v0.8.0-beta.8-synthetic-ledger.md) · 测试 D1 迁移 0004，验证操作与回执原子写入、重复提交、持久化及跨旅行同 ID 隔离。前端继续使用 v0.8.0-beta.7。
 - 2026-12-18 · [v0.8.0-beta.7 测试旅行清单](docs/releases/v0.8.0-beta.7-trip-checklists.md) · 济州岛 23 项和日本 2 项隔离测试，支持明确选择后合并历史状态、离线重启、补传与去重。账本和备份恢复未接入。[构建清单](https://6ee3025f.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `df9bc170799d6f63`
 - 2026-12-17 · [v0.8.0-beta.6 合成清单同步](docs/releases/v0.8.0-beta.6-checklist-sync.md) · 测试 Pages 和 Worker 支持四项清单双向同步、离线补传和冲突确认。原旅行、账本和云端备份未接入。[构建清单](https://5146bb39.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `37ddd544d8812307`
