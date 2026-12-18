@@ -6,8 +6,8 @@
 
 本轮其余离线验收暂缓，包括 Mac 和 Android、多运营商与海外直连、长时间离线与缓存回收，以及真机备份恢复、AA 和 PDF 补测。保留未完成项，后续可从原记录继续。下一步先确定[认证联调的测试前端和后端地址](../design/trip-guide-sync-design-v0.3.0.md#operations)。
 
-- [正式版](https://ybx121.github.io/trip-guide/)用于核对原资料、验证正式离线包、备份、账本和 PDF。
-- [Pages 修复测试版](https://trip-guide-test-ybx121.pages.dev/trip-guide/)用于本轮直连和离线验收。[原 Workers 测试版](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/)保留作对照。两站只使用合成资料。
+- [正式版 · v0.7.0](https://ybx121.github.io/trip-guide/)用于核对原资料、验证正式离线包、备份、账本和 PDF。
+- [Pages 同步测试版 · v0.8.0-beta.9](https://trip-guide-test-ybx121.pages.dev/trip-guide/)用于本轮直连和离线验收。[原 Workers 测试版 · v0.6.0](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/)保留作对照。两站只使用合成资料。
 
 保留正式版原有网站数据和主屏幕图标。验收期间不要清除网站数据、卸载原应用或用真实备份做导入测试。
 
@@ -72,8 +72,8 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 | 测试入口 | 首页「⚙ 设置 → 离线与存储」中的构建 | 本轮用途 |
 | --- | --- | --- |
-| [Pages 修复测试版](https://trip-guide-test-ybx121.pages.dev/trip-guide/) | `40ba68453fd44bff` | 更新中断修复，沿用原 Pages 图标和已下载的包 |
-| [原 Workers 测试版](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) | `899e69c36dc5d13c` | 保留失败记录、旧安装和更新对照 |
+| [Pages 修复测试版 · 当时 v0.6.0](https://trip-guide-test-ybx121.pages.dev/trip-guide/) | `40ba68453fd44bff` | 更新中断修复，沿用原 Pages 图标和已下载的包 |
+| [原 Workers 测试版 · v0.6.0](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) | `899e69c36dc5d13c` | 保留失败记录、旧安装和更新对照 |
 
 1. 两台设备连原 Wi-Fi，关闭 VPN。分别在 Safari 和 Edge 直接打开 Pages 链接，确认「测试环境 · 仅用合成资料」。记录从打开链接到「基础阅读已就绪」的用时。
 2. 如果页面打不开，截取浏览器错误码，换手机热点重试同一链接。同时记录正式站能否打开。日本 VPN 的结果单独记录，不能计入直连通过次数。
@@ -124,7 +124,7 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 ### 离线修复与直连复测
 
-**正式站复测（2026-12-15）**　用户确认原 iPad Safari 和原主屏幕图标的离线准备、下载、断网重开及原资料保留通过。正式构建为 `0e48ca455527e30a`，详见[正式站部署记录](https://github.com/ybx121/trip-guide/pull/1)。
+**正式站复测（2026-12-15）**　用户确认原 iPad Safari 和原主屏幕图标的离线准备、下载、断网重开及原资料保留通过。正式构建为 `0e48ca455527e30a`，详见[正式站部署记录 · v0.6.0](https://github.com/ybx121/trip-guide/pull/1)。
 
 保留原有安装和数据。iPad 和 Windows 的 Pages 测试版结果见[静态测试站](#static-test-site)，iPhone 的反馈及本轮暂缓范围见[验收进度](#manual-acceptance)。[其他设备与多网络直连](../fix/trip-guide-offline-test-plan-v0.1.0.md#matrix)留待恢复验收时记录。[更新与回退演练](../fix/trip-guide-offline-test-plan-v0.1.0.md#update)的开发机结果见下文。
 
@@ -132,7 +132,7 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 收到离线修复测试链接后，核对「设置 → 离线与存储」的构建标识。分别记录首页可读、基础阅读就绪和济州岛完整包下载用时。基础阅读就绪后，可单独断网验证章节文字。完整包下载后再关闭并重开，验证图片、字体和本机 PDF。正式站勾选「包含标准 PDF」后，另测目录及文件的断网读取。离线准备超过 30 秒时记录阶段及缺项，使用「重新检查」复核接管状态。
 
-**Pages 更新补丁（2026-12-15）**　[应用提交 bc0caba](https://github.com/ybx121/trip-guide/commit/bc0cabaebe0aa2c03e54d248b7ff0f929dbbad7e) 对应部署 `8360bb2e`，离线脚本摘要前 12 位为 `f9dc7d6e7d14`。与首轮相比只变更离线脚本和资源清单。自动化测试中，Chromium、WebKit 在同一 Pages 入口从首轮升级后均可断网重开，勾选、1.23 元合成消费和两条待上传记录保留。
+**Pages 更新补丁（2026-12-15）**　[应用提交 bc0caba · v0.6.0](https://github.com/ybx121/trip-guide/commit/bc0cabaebe0aa2c03e54d248b7ff0f929dbbad7e) 对应部署 `8360bb2e`，离线脚本摘要前 12 位为 `f9dc7d6e7d14`。与首轮相比只变更离线脚本和资源清单。自动化测试中，Chromium、WebKit 在同一 Pages 入口从首轮升级后均可断网重开，勾选、1.23 元合成消费和两条待上传记录保留。
 
 **开发机中断与回退演练**　在隔离的本机地址使用原正式站公开资源和修复构建 `25765c3c92d279e0`，让新版入口脚本返回 503，再恢复并升级，最后回退到原版。Chromium 和 WebKit 均保留未保存的账本表单，补齐资源后升级与回退均可断网重开。三笔合成消费、一项勾选和四条待上传记录保持一致。WebKit 也通过断网生成本机 PDF 的检查。
 
