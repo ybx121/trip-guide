@@ -1,8 +1,12 @@
 # Trip Guide · 旅行指南
 
-- **[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)** · v0.7.0
-- **[打开记账键盘测试版（Pages）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · v0.7.0-beta.1，仅用合成资料
-- [打开原静态测试版（Workers）](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
+**本分支**　[codex/expense-keypad · 源码 v0.7.0](https://github.com/ybx121/trip-guide/tree/codex/expense-keypad) · [对应的 Pages 构建清单 v0.7.0-beta.1](https://8fdefaf7.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json)
+
+- **[正式版 v0.7.0 · main](https://ybx121.github.io/trip-guide/)**
+- **[Pages 同步测试版 v0.8.0-beta.9 · codex/offline-connectivity](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · 电脑和 iPad 共用此入口，当前部署来自 [codex/test-synthetic-ledger · v0.8.0-beta.9](https://github.com/ybx121/trip-guide/tree/codex/test-synthetic-ledger)
+- [原静态测试版 v0.6.0 · Workers](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
+
+上方链接打开当前部署，切换 Git 分支不会切换网站版本。以下说明保留本分支开发时的功能范围。
 
 在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。
 
@@ -51,7 +55,7 @@ npm run dev -- --host
 
 ### 离线复测与候选入口
 
-**键盘复测**　从 [Pages 测试版](https://trip-guide-test-ybx121.pages.dev/trip-guide/) 打开「济州岛 → 账本 → ＋ 记一笔」。iPad 请先用 Safari [安装测试版](docs/manual-acceptance-checklist.md#static-test-site)，从测试版图标打开。快速连点五次 `1`，再按 `.`、`0`、`5`。应显示 `KRW 11,111.05`，页面保持原比例。填写测试汇率 `0.0052`，保存后重开「明细」，再点「编辑」核对小数。换到「日本」用 JPY 重复测试。测试站仅用虚构数据。
+**键盘复测**　从 [Pages 测试版 · v0.8.0-beta.9](https://trip-guide-test-ybx121.pages.dev/trip-guide/) 打开「济州岛 → 账本 → ＋ 记一笔」。iPad 请先用 Safari [安装测试版](docs/manual-acceptance-checklist.md#static-test-site)，从测试版图标打开。快速连点五次 `1`，再按 `.`、`0`、`5`。应显示 `KRW 11,111.05`，页面保持原比例。填写测试汇率 `0.0052`，保存后重开「明细」，再点「编辑」核对小数。换到「日本」用 JPY 重复测试。测试站仅用虚构数据。
 
 构建并生成标准 PDF 后，运行 `npm run test:offline:browser`，用 Chromium 和 WebKit 复测慢请求、断网重开、缓存缺项、标准 PDF 分段与本机 PDF。各构建的 `offline-resources.json` 记录构建标识、核心文件、字体、PDF 程序和公开图片的大小与摘要。
 
@@ -91,8 +95,8 @@ npm run preview
 
 ## 版本记录
 
-- 2026-12-16 · [v0.7.0 正式版源码](https://github.com/ybx121/trip-guide/tree/v0.7.0) · 修复金额键盘快速连点放大，支持韩元、日元小数记账、换算、分账及导出。含这类小数的账本备份需要 v0.7.0 或更高正式版导入。[双端验收记录](https://github.com/ybx121/trip-guide/pull/2) · [正式站构建清单](https://ybx121.github.io/trip-guide/offline-resources.json)
-- 2026-12-16 · [v0.7.0-beta.1 记账键盘测试版](https://trip-guide-test-ybx121.pages.dev/trip-guide/) · 限制金额键盘双击放大，支持韩元、日元小数录入、换算和导出。[Pages 构建清单](https://trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `2a69da8ad12837ca`
+- 2026-12-16 · [v0.7.0 正式版源码](https://github.com/ybx121/trip-guide/tree/v0.7.0) · 修复金额键盘快速连点放大，支持韩元、日元小数记账、换算、分账及导出。含这类小数的账本备份需要 v0.7.0 或更高正式版导入。[双端验收记录 · v0.7.0](https://github.com/ybx121/trip-guide/pull/2) · [正式站构建清单 · v0.7.0](https://ybx121.github.io/trip-guide/offline-resources.json)
+- 2026-12-16 · [v0.7.0-beta.1 记账键盘测试版](https://github.com/ybx121/trip-guide/commit/f9b2a9d) · 限制金额键盘双击放大，支持韩元、日元小数录入、换算和导出。[Pages 构建清单 · v0.7.0-beta.1](https://8fdefaf7.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json) · `2a69da8ad12837ca`
 - v0.6.0 · [第二阶段测试站和持久化认证](docs/releases/v0.6.0-auth-phase-2-local.md) · [第一阶段本地身份验证](docs/releases/v0.6.0-auth-local.md)
 - [v0.5.0 · 本地存储升级](docs/releases/v0.5.0-local.md)
 - [v0.4.0 · P3 账本、AA 分账与 PDF](docs/releases/v0.4.0-p3.md)
