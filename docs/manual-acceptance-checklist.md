@@ -14,8 +14,10 @@
 
 本轮其余离线验收暂缓，包括 Mac 和 Android、多运营商与海外直连、长时间离线与缓存回收，以及真机备份恢复、AA 和 PDF 补测。保留未完成项，后续可从原记录继续。
 
-- [正式版](https://ybx121.github.io/trip-guide/)用于核对原资料、验证正式离线包、备份、账本和 PDF。
-- [Pages 修复测试版](https://trip-guide-test-ybx121.pages.dev/trip-guide/)用于本轮直连和离线验收。[原 Workers 测试版](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/)保留作对照。两站只使用合成资料。
+- [正式版 · v0.7.0](https://ybx121.github.io/trip-guide/)用于核对原资料、验证正式离线包、备份、账本和 PDF。
+- [Pages 同步测试版 · v0.8.0-beta.9](https://trip-guide-test-ybx121.pages.dev/trip-guide/)用于本轮直连和离线验收。[原 Workers 测试版 · v0.6.0](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/)保留作对照。两站只使用合成资料。
+
+[分支与版本对照](../README.md#branch-versions)列出各分支的源码或发布记录。历史步骤中的「当时」表示验收时使用的版本。固定入口会随部署更新。
 
 保留正式版原有网站数据和主屏幕图标。验收期间不要清除网站数据、卸载原应用或用真实备份做导入测试。
 
@@ -84,8 +86,8 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 | 测试入口 | 首页「⚙ 设置 → 离线与存储」中的构建 | 本轮用途 |
 | --- | --- | --- |
-| [Pages 修复测试版](https://trip-guide-test-ybx121.pages.dev/trip-guide/) | `40ba68453fd44bff` | 更新中断修复，沿用原 Pages 图标和已下载的包 |
-| [原 Workers 测试版](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) | `899e69c36dc5d13c` | 保留失败记录、旧安装和更新对照 |
+| [Pages 修复测试版 · 当时 v0.6.0](https://trip-guide-test-ybx121.pages.dev/trip-guide/) | `40ba68453fd44bff` | 更新中断修复，沿用原 Pages 图标和已下载的包 |
+| [原 Workers 测试版 · v0.6.0](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) | `899e69c36dc5d13c` | 保留失败记录、旧安装和更新对照 |
 
 1. 两台设备连原 Wi-Fi，关闭 VPN。分别在 Safari 和 Edge 直接打开 Pages 链接，确认「测试环境 · 仅用合成资料」。记录从打开链接到「基础阅读已就绪」的用时。
 2. 如果页面打不开，截取浏览器错误码，换手机热点重试同一链接。同时记录正式站能否打开。日本 VPN 的结果单独记录，不能计入直连通过次数。
@@ -136,7 +138,7 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 ### 离线修复与直连复测
 
-**正式站复测（2026-12-15）**　用户确认原 iPad Safari 和原主屏幕图标的离线准备、下载、断网重开及原资料保留通过。正式构建为 `0e48ca455527e30a`，详见[正式站部署记录](https://github.com/ybx121/trip-guide/pull/1)。
+**正式站复测（2026-12-15）**　用户确认原 iPad Safari 和原主屏幕图标的离线准备、下载、断网重开及原资料保留通过。正式构建为 `0e48ca455527e30a`，详见[正式站部署记录 · v0.6.0](https://github.com/ybx121/trip-guide/pull/1)。
 
 保留原有安装和数据。iPad 和 Windows 的 Pages 测试版结果见[静态测试站](#static-test-site)，iPhone 的反馈及本轮暂缓范围见[验收进度](#manual-acceptance)。[其他设备与多网络直连](../fix/trip-guide-offline-test-plan-v0.1.0.md#matrix)留待恢复验收时记录。[更新与回退演练](../fix/trip-guide-offline-test-plan-v0.1.0.md#update)的开发机结果见下文。
 
@@ -144,7 +146,7 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 收到离线修复测试链接后，核对「设置 → 离线与存储」的构建标识。分别记录首页可读、基础阅读就绪和济州岛完整包下载用时。基础阅读就绪后，可单独断网验证章节文字。完整包下载后再关闭并重开，验证图片、字体和本机 PDF。正式站勾选「包含标准 PDF」后，另测目录及文件的断网读取。离线准备超过 30 秒时记录阶段及缺项，使用「重新检查」复核接管状态。
 
-**Pages 更新补丁（2026-12-15）**　[应用提交 bc0caba](https://github.com/ybx121/trip-guide/commit/bc0cabaebe0aa2c03e54d248b7ff0f929dbbad7e) 对应部署 `8360bb2e`，离线脚本摘要前 12 位为 `f9dc7d6e7d14`。与首轮相比只变更离线脚本和资源清单。自动化测试中，Chromium、WebKit 在同一 Pages 入口从首轮升级后均可断网重开，勾选、1.23 元合成消费和两条待上传记录保留。
+**Pages 更新补丁（2026-12-15）**　[应用提交 bc0caba · v0.6.0](https://github.com/ybx121/trip-guide/commit/bc0cabaebe0aa2c03e54d248b7ff0f929dbbad7e) 对应部署 `8360bb2e`，离线脚本摘要前 12 位为 `f9dc7d6e7d14`。与首轮相比只变更离线脚本和资源清单。自动化测试中，Chromium、WebKit 在同一 Pages 入口从首轮升级后均可断网重开，勾选、1.23 元合成消费和两条待上传记录保留。
 
 **开发机中断与回退演练**　在隔离的本机地址使用原正式站公开资源和修复构建 `25765c3c92d279e0`，让新版入口脚本返回 503，再恢复并升级，最后回退到原版。Chromium 和 WebKit 均保留未保存的账本表单，补齐资源后升级与回退均可断网重开。三笔合成消费、一项勾选和四条待上传记录保持一致。WebKit 也通过断网生成本机 PDF 的检查。
 
@@ -305,7 +307,7 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 ## 8. v0.8.0-beta.5 双设备登录与远程撤销
 
-**2026-12-17（北京时间）**　[测试 Pages](https://trip-guide-test-ybx121.pages.dev/trip-guide/) 构建 `33fd5ec0ccf74ded`，沿用[测试 Worker v0.8.0-beta.4](releases/v0.8.0-beta.5-github-callback.md#verify)。第 2.3 项的登录关闭要求仅适用于旧静态版。
+**2026-12-17（北京时间）**　[测试 Pages · 当时 v0.8.0-beta.5](https://trip-guide-test-ybx121.pages.dev/trip-guide/) 构建 `33fd5ec0ccf74ded`，沿用[测试 Worker v0.8.0-beta.4](releases/v0.8.0-beta.5-github-callback.md#verify)。第 2.3 项的登录关闭要求仅适用于旧静态版。
 
 - [x] **8.1 配对登录**　用户确认 iPad 用配对码完成登录，并看到两台设备。电脑端也显示「本机浏览器（当前设备）」和「iPad-验收」均已授权。iPad 的系统、浏览器版本和启动方式未记录。
 - [x] **8.2 两台设备共存**　02:26 只读核对测试 D1，两个独立安装实例各有一个有效会话，都可访问设备列表和续期。
@@ -317,7 +319,7 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 ## 9. v0.8.0-beta.6 合成清单双向同步、离线补传与冲突确认
 
-**2026-12-17（北京时间）**　[测试 Pages](https://trip-guide-test-ybx121.pages.dev/trip-guide/) 构建 `37ddd544d8812307`，配套[测试 Worker v0.8.0-beta.6](releases/v0.8.0-beta.6-checklist-sync.md#verify)。只操作「首页 → 设置 → 个人同步 → 海岛一日游 · 合成清单」。以下版本号对应首次从空清单开始且没有额外操作的顺序。若起点不同，先核对当前状态，保留已有记录。
+**2026-12-17（北京时间）**　[测试 Pages · 当时 v0.8.0-beta.6](https://trip-guide-test-ybx121.pages.dev/trip-guide/) 构建 `37ddd544d8812307`，配套[测试 Worker v0.8.0-beta.6](releases/v0.8.0-beta.6-checklist-sync.md#verify)。只操作「首页 → 设置 → 个人同步 → 海岛一日游 · 合成清单」。以下版本号对应首次从空清单开始且没有额外操作的顺序。若起点不同，先核对当前状态，保留已有记录。
 
 **本地对照**　重新运行[双浏览器测试](../scripts/test-checklist-browser.ts)，再交换设备角色，让启用 Service Worker 的 WebKit 接收遮阳帽、回传水壶并断网。两轮都通过离线保存、断网重开、自动补传、相机冲突确认和回执丢失重试。以下复选框仅记录电脑和 iPad 的真机结果。
 
@@ -332,7 +334,7 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 ## 10. v0.8.0-beta.7 旅行清单接入、隔离和离线重启
 
-**2026-12-18（北京时间）**　[固定测试入口](https://trip-guide-test-ybx121.pages.dev/trip-guide/) 构建 `df9bc170799d6f63`，配套 [Worker 与 D1](releases/v0.8.0-beta.7-trip-checklists.md#verify)。第 9 节「海岛一日游」保留版本 6。下列两趟旅行各自从版本 0 起步。
+**2026-12-18（北京时间）**　[固定测试入口 · 当时 v0.8.0-beta.7](https://trip-guide-test-ybx121.pages.dev/trip-guide/) 构建 `df9bc170799d6f63`，配套 [Worker v0.8.0-beta.7 与 D1](releases/v0.8.0-beta.7-trip-checklists.md#verify)。第 9 节「海岛一日游」保留版本 6。下列两趟旅行各自从版本 0 起步。
 
 - [x] **10.1 旧版清单升级**　电脑测试站 v0.8.0-beta.6 原本为 0 项，在「济州岛 → 行前准备」只勾选「充电器」并等到本机保存。点「点击更新」后，v0.8.0-beta.7 仍显示该勾选和「仅本机 · 已操作 1 项」。重新用 GitHub 登录后，测试 D1 的新表仍为空。
 - [x] **10.2 按旅行独立开启**　济州岛开启后收到第 1 条回执。日本计划页显示 0 项，单独开启后仍为版本 0，两项均未选。在日本勾选「转换插头」后，测试 D1 确认两趟旅行各有一条回执、各为版本 1，只有济州岛勾选充电器，只有日本勾选转换插头。
@@ -345,7 +347,7 @@ Safari、主屏幕版和不同设备各自与自己的旧资料比对。缺少�
 
 ## 11. v0.8.0-beta.9 合成账本同步
 
-2026-12-18 · 电脑和 iPad 使用原 [Pages 测试版](https://trip-guide-test-ybx121.pages.dev/trip-guide/)与已授权身份。仅在「首页 → 设置 → 个人同步 → 打开合成账本」操作。以下为首次从空设备分区开始的预期步骤，遇到版本或金额不同先停下核对，不重建已删除的样例。
+2026-12-18 · 电脑和 iPad 使用原 [Pages 测试版 · v0.8.0-beta.9](https://trip-guide-test-ybx121.pages.dev/trip-guide/)与已授权身份。仅在「首页 → 设置 → 个人同步 → 打开合成账本」操作。以下为首次从空设备分区开始的预期步骤，遇到版本或金额不同先停下核对，不重建已删除的样例。
 
 - [x] **11.1 电脑写入**　13:34 电脑通过「点击更新」从构建 `df9bc170799d6f63` 升级到 `ec338753be0f19ea`，保留已授权的设备身份。两趟合成账本均从版本 0、支出 0 元开始，实时通知已连接。济州岛新增餐费 1.01 元后版本 1，甲应收 1.00 元，乙和丙各应付 0.50 元。只读核对测试 D1，设备分区仅有济州岛 1 条操作及 1 份回执，日本仍为空。原旅行清单操作数仍为济州岛 2、日本 1。
 - [ ] **11.2 iPad 接收与回传**　iPad 确认济州岛餐费后新增交通 1.01 元。两端均为版本 2，已确认支出 2.02 元。
