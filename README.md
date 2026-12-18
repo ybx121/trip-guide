@@ -68,7 +68,7 @@ npm run dev -- --host
 
 ## 独立测试站与 Worker 验证
 
-**账本第四阶段第二步**　[测试前端与 Worker v0.8.0-beta.9](docs/releases/v0.8.0-beta.9-synthetic-ledger-pages.md)支持合成账本双向同步、离线重开补传、冲突裁决和模拟 AA 结清与撤销。见[电脑与 iPad 真机验收进度](docs/manual-acceptance-checklist.md#test-synthetic-ledgers)。
+**账本第四阶段第二步**　[测试前端与 Worker v0.8.0-beta.9](docs/releases/v0.8.0-beta.9-synthetic-ledger-pages.md)已通过[电脑与 iPad 的七项合成账本验收](docs/manual-acceptance-checklist.md#test-synthetic-ledgers)，覆盖双向同步、离线重开补传、两类冲突、模拟 AA 结清与撤销及旅行隔离。济州岛版本 10、日本版本 1。真实账本和备份恢复仍未接入。
 
 **账本第四阶段第一步**　[测试 D1 与 Worker 验收 v0.8.0-beta.8](docs/releases/v0.8.0-beta.8-synthetic-ledger.md#verify)已通过。运行 `npm run check:test-ledger` 可只读复查两趟合成账本。仅使用 Cloudflare 私有验收绑定，登录设备分区独立，未开放真实账本和备份恢复。
 
