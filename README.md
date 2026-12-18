@@ -1,9 +1,13 @@
 # Trip Guide · 旅行指南
 
-- **[正式版 v0.7.0 · GitHub Pages](https://ybx121.github.io/trip-guide/)** · 发布分支 `main`
-- **[同步测试版 v0.8.0-beta.9 · Cloudflare Pages](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · 发布分支名 `codex/offline-connectivity`，源码分支 `codex/test-synthetic-ledger`。电脑和 iPad 从首页「设置 → 个人同步 → 打开合成账本」进入。两趟旅行的测试清单仍需逐趟开启
+**本分支**　[codex/test-synthetic-ledger · 源码 v0.8.0-beta.9](https://github.com/ybx121/trip-guide/tree/codex/test-synthetic-ledger) · [对应的 Pages 构建清单 v0.8.0-beta.9](https://e17f23a2.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json)
+
+- **[正式版 v0.7.0 · main](https://ybx121.github.io/trip-guide/)**
+- **[Pages 同步测试版 v0.8.0-beta.9 · codex/offline-connectivity](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · 电脑和 iPad 共用此入口，当前部署来自 [codex/test-synthetic-ledger · v0.8.0-beta.9](https://github.com/ybx121/trip-guide/tree/codex/test-synthetic-ledger)
+- [原静态测试版 v0.6.0 · Workers](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
 - [测试 Worker v0.8.0-beta.9 · 认证、清单与合成账本](docs/releases/v0.8.0-beta.9-synthetic-ledger-pages.md#deployment) · Cloudflare 版本 `4ace9da1`，沿用测试密钥及 D1 `trip-guide-data-test`。真实账本与备份恢复未接入
-- [原静态测试版 v0.6.0 · Cloudflare Workers](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
+
+电脑和 iPad 从首页「设置 → 个人同步 → 打开合成账本」进入。两趟旅行的测试清单仍需逐趟开启。
 
 在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。
 
@@ -22,7 +26,7 @@
 | 分支与版本 | 链接指向 | 说明 |
 |---|---|---|
 | [main · v0.7.0](https://github.com/ybx121/trip-guide/tree/main) | GitHub 源码 | 正式版 |
-| [codex/test-synthetic-ledger · v0.8.0-beta.9](docs/releases/v0.8.0-beta.9-synthetic-ledger-pages.md) | 本地分支的发布记录 | 合成账本前后端联调。[v0.8.0-beta.8](docs/releases/v0.8.0-beta.8-synthetic-ledger.md) 仅更新了 Worker 和 D1 |
+| [codex/test-synthetic-ledger · v0.8.0-beta.9](https://github.com/ybx121/trip-guide/tree/codex/test-synthetic-ledger) | GitHub 源码 | [合成账本联调 v0.8.0-beta.9](docs/releases/v0.8.0-beta.9-synthetic-ledger-pages.md)。[v0.8.0-beta.8](docs/releases/v0.8.0-beta.8-synthetic-ledger.md) 仅更新了 Worker 和 D1 |
 | [codex/test-trip-checklists · v0.8.0-beta.7](https://github.com/ybx121/trip-guide/tree/codex/test-trip-checklists) | GitHub 源码 | 旅行清单 |
 | [codex/test-checklist-sync · v0.8.0-beta.6](https://github.com/ybx121/trip-guide/tree/codex/test-checklist-sync) | GitHub 源码 | 合成清单 |
 | [codex/test-github-login · v0.8.0-beta.5](docs/releases/v0.8.0-beta.5-github-callback.md) | 本地分支的发布记录 | 回调修复，沿用 [Worker v0.8.0-beta.4](docs/releases/v0.8.0-beta.4-github-login.md) |
@@ -30,7 +34,7 @@
 | [codex/test-auth-d1 · Worker v0.8.0-beta.2](docs/releases/v0.8.0-beta.2-auth-d1.md) | 本地分支的发布记录 | 绑定测试 D1，前端沿用 v0.8.0-beta.1 |
 | [codex/pages-auth-link · v0.8.0-beta.1](docs/releases/v0.8.0-beta.1-pages-auth.md) | 本地分支的发布记录 | 测试 Pages 与独立 Worker 连通 |
 | [codex/expense-keypad · v0.7.0](https://github.com/ybx121/trip-guide/tree/codex/expense-keypad) | GitHub 源码 | 金额键盘，含 [v0.7.0-beta.1 测试提交](https://github.com/ybx121/trip-guide/commit/f9b2a9d) |
-| [codex/offline-connectivity · v0.6.0](https://github.com/ybx121/trip-guide/tree/codex/offline-connectivity) | GitHub 源码 | 离线与网络修复，分支名同时用作测试 Pages 发布参数 |
+| [codex/offline-connectivity · v0.6.0](https://github.com/ybx121/trip-guide/tree/codex/offline-connectivity) | GitHub 源码 | [离线修复构建 v0.6.0](https://8360bb2e.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json)。同名的 [Pages 测试入口 v0.8.0-beta.9](https://trip-guide-test-ybx121.pages.dev/trip-guide/) 使用独立上传的构建 |
 
 ## 本地预览
 
