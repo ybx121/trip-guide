@@ -8,6 +8,8 @@ import {
 } from './protocol';
 
 import { operationsPath, notificationsPath, protocols, type Scope, type Operation } from '../sync/demo';
+import { ledgerPath, ledgerWatchPath, ledgerResponse, type Command } from '../sync/ledger/protocol';
+import type { TestTrip } from '../sync/demo';
 import { localIdentityEnabled, testLogin } from './runtime';
 const config = testLogin ? testConfig : mockConfig;
 const scope = testLogin ? 'trip-guide-auth-test' : 'trip-guide-auth-mock';
@@ -304,6 +306,8 @@ function createClient() {
     });
   }
 
+  const exchangeLedger = testLogin ? (trip: TestTrip, device: string, command?: Command) => authorized(access =>
+    request(ledgerPath(trip), ledgerResponse(trip), { protocol: 1, trip, command }, access), device) : undefined;
   const checklist = testLogin ? {
     async current() {
       return locked(async () => {
@@ -314,9 +318,10 @@ function createClient() {
     exchange: (trip: Scope, device: string, operation?: Operation) => authorized(access =>
       request(operationsPath(trip), protocols[trip].response,
         { protocol: 1, trip: trip === 'demo-island' ? undefined : trip, operation }, access), device),
-    subscribe: (trip: Scope, device: string, signal: AbortSignal) => authorized(async access => {
+    subscribe: (trip: Scope, device: string, signal: AbortSignal, ledger = false) => authorized(async access => {
       if (!localIdentityEnabled()) throw new RequestError('wrong_environment');
-      const response = await fetch(new URL(notificationsPath(trip), config.apiOrigin), {
+      const path = ledger && trip !== 'demo-island' ? ledgerWatchPath(trip) : notificationsPath(trip);
+      const response = await fetch(new URL(path, config.apiOrigin), {
         method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error', signal,
         referrerPolicy: 'no-referrer', body: JSON.stringify({ protocol: 1, trip: trip === 'demo-island' ? undefined : trip }),
         headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json', 'X-Trip-Environment': 'test' },
@@ -330,7 +335,7 @@ function createClient() {
   } : undefined;
 
   return {
-    checklist, events, begin, cancel, pendingPair: () => {
+    exchangeLedger, checklist, events, begin, cancel, pendingPair: () => {
       const attempt = activeAttempt();
       return attempt?.mode === 'pair' ? authorizationUrl(attempt.authorizationUrl) : undefined;
     },

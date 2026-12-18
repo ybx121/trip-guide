@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { operationsPath, notificationsPath, protocols, scopeFor } from '../../src/sync/demo';
 import type { checklistService } from '../demo-checklist';
-import { ledgerRequest, ledgerTrip, type Command } from '../synthetic-ledger';
+import { ledgerRequest, ledgerScope, ledgerWatch, ledgerWatchPath, type Command } from '../../src/sync/ledger/protocol';
 import { returnPrefix, idPattern, pairPattern, secretPattern } from '../../src/auth/protocol';
 import { type AuthConfig } from '../../src/auth/config';
 import type { createAuthService } from './service';
@@ -96,7 +96,7 @@ const loginErrors: Record<string, string> = {
 };
 
 export function authRoutes(config: AuthConfig, service: AuthHandlers, checklist?: ReturnType<typeof checklistService>,
-  reset?: () => Promise<void>, synthetic?: (token: string, command?: Command) => Promise<unknown>) {
+  reset?: () => Promise<void>, synthetic?: { exchange(token: string, command?: Command): Promise<unknown>; listen(token: string): Promise<Response> }) {
   const callbackUrl = new URL(config.redirectUri);
   return async (request: Request) => {
     const url = new URL(request.url);
@@ -147,11 +147,15 @@ export function authRoutes(config: AuthConfig, service: AuthHandlers, checklist?
 
       if (url.pathname === '/v1/devices' && request.method === 'GET') return json({ devices: await service.devices(bearer(request)) });
       if (request.method !== 'POST') throw new AuthError('invalid_method', 405);
-      const trip = ledgerTrip(url.pathname);
+      const trip = ledgerScope(url.pathname);
       if (synthetic && trip) {
         const token = bearer(request);
+        if (url.pathname === ledgerWatchPath(trip)) {
+          await parse(request, ledgerWatch(trip));
+          return await synthetic.listen(token);
+        }
         const input = await parse(request, ledgerRequest(trip));
-        return json(await synthetic(token, input.command));
+        return json(await synthetic.exchange(token, input.command));
       }
       const scope = scopeFor(url.pathname);
       if (checklist && scope && url.pathname === operationsPath(scope)) {

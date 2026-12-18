@@ -106,57 +106,8 @@ function createSync(trip: Scope, storage: Storage) {
     resume();
   }
 
-  // A streamed wakeup never carries data. Read once after each handshake and
-  // once per change. Keep the connection only while the test panel is visible.
-  function subscribe(device: string, signal: AbortSignal, status: (live: boolean) => void) {
-    let controller: AbortController | undefined;
-    let reconnect: number | undefined;
-    let backoff = 1000;
-    const stop = () => {
-      clearTimeout(reconnect);
-      controller?.abort();
-      controller = undefined;
-      status(false);
-    };
-    const start = async () => {
-      const api = localIdentity()?.checklist;
-      if (signal.aborted || !api || !navigator.onLine || document.hidden || controller) return;
-      const active = controller = new AbortController();
-      const timeout = setTimeout(() => active.abort(), 10_000);
-      try {
-        const reader = await api.subscribe(trip, device, active.signal);
-        clearTimeout(timeout);
-        try {
-          while (!active.signal.aborted) {
-            const chunk = await reader.read();
-            if (chunk.done || active.signal.aborted) break;
-            backoff = 1000;
-            status(true);
-            void sync();
-          }
-        } finally { await reader.cancel().catch(() => {}); }
-      } catch (error) {
-        if (error instanceof RequestError && error.code === 'session_inactive') {
-          localIdentity()?.events.dispatchEvent(new Event('change'));
-          return;
-        }
-      } finally {
-        clearTimeout(timeout);
-        if (controller === active) {
-          stop();
-          if (!signal.aborted && navigator.onLine && !document.hidden) {
-            reconnect = window.setTimeout(start, backoff + Math.random() * 400);
-            backoff = Math.min(60_000, backoff * 2);
-          }
-        }
-      }
-    };
-    signal.addEventListener('abort', stop, { once: true });
-    window.addEventListener('offline', stop, { signal });
-    window.addEventListener('online', start, { signal });
-    document.addEventListener('visibilitychange', () => document.hidden ? stop() : void start(), { signal });
-    void start();
-  }
+  const subscribe = (device: string, signal: AbortSignal, status: (live: boolean) => void) =>
+    listenForChanges(trip, device, signal, status, sync);
   return { onReplicaChange, announce, activity, sync, subscribe, resumeChecklist };
 }
 
@@ -167,4 +118,57 @@ export const tripSync = { jeju: forTrip('jeju'), japan: forTrip('japan') };
 export function resumeChecklist() {
   demo.resumeChecklist();
   for (const trip of testTrips) tripSync[trip].resumeChecklist();
+}
+
+// A streamed wakeup never carries data. Read once after each handshake and
+// once per change. Keep the connection only while the test panel is visible.
+export function listenForChanges(trip: Scope, device: string, signal: AbortSignal,
+  status: (live: boolean) => void, sync: () => void, ledger = false) {
+  let controller: AbortController | undefined;
+  let reconnect: number | undefined;
+  let backoff = 1000;
+  const stop = () => {
+    clearTimeout(reconnect);
+    controller?.abort();
+    controller = undefined;
+    status(false);
+  };
+  const start = async () => {
+    const api = localIdentity()?.checklist;
+    if (signal.aborted || !api || !navigator.onLine || document.hidden || controller) return;
+    const active = controller = new AbortController();
+    const timeout = setTimeout(() => active.abort(), 10_000);
+    try {
+      const reader = await api.subscribe(trip, device, active.signal, ledger);
+      clearTimeout(timeout);
+      try {
+        while (!active.signal.aborted) {
+          const chunk = await reader.read();
+          if (chunk.done || active.signal.aborted) break;
+          backoff = 1000;
+          status(true);
+          void sync();
+        }
+      } finally { await reader.cancel().catch(() => {}); }
+    } catch (error) {
+      if (error instanceof RequestError && error.code === 'session_inactive') {
+        localIdentity()?.events.dispatchEvent(new Event('change'));
+        return;
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (controller === active) {
+        stop();
+        if (!signal.aborted && navigator.onLine && !document.hidden) {
+          reconnect = window.setTimeout(start, backoff + Math.random() * 400);
+          backoff = Math.min(60_000, backoff * 2);
+        }
+      }
+    }
+  };
+  signal.addEventListener('abort', stop, { once: true });
+  window.addEventListener('offline', stop, { signal });
+  window.addEventListener('online', start, { signal });
+  document.addEventListener('visibilitychange', () => document.hidden ? stop() : void start(), { signal });
+  void start();
 }

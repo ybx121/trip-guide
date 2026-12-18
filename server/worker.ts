@@ -4,8 +4,8 @@ import { testConfig, testOrigin } from '../src/auth/test-site';
 import { d1Auth } from './auth/d1';
 import { githubProvider } from './auth/github';
 import { authRoutes, callbackPage, privateHeaders } from './auth/routes';
-import { checklistService } from './demo-checklist';
-import { ledgerTrip } from './synthetic-ledger';
+import { checklistService, testSignals } from './demo-checklist';
+import { ledgerScope, type Command } from '../src/sync/ledger/protocol';
 import { exchangeLedger } from './synthetic-ledger-d1';
 import { scopeFor, testTrips } from '../src/sync/demo';
 export { ChecklistSignals } from './demo-checklist';
@@ -44,7 +44,7 @@ export default {
       return Response.json({ ok: true }, { headers: privateHeaders });
     }
     const scope = scopeFor(url.pathname);
-    const ledger = env.TEST_LEDGER_ENABLED === 'true' && ledgerTrip(url.pathname);
+    const ledger = env.TEST_LEDGER_ENABLED === 'true' && env.SIGNALS && ledgerScope(url.pathname);
     const enabled = (scope === 'demo-island' ? env.DEMO_CHECKLIST_ENABLED : env.TRIP_CHECKLIST_ENABLED) === 'true';
     if (!ledger && !(scope && enabled && env.SIGNALS) && !/^\/v1\/(?:auth\/|devices(?:\/|$))/.test(url.pathname)) {
       return new Response(null, { status: 404, headers: privateHeaders });
@@ -65,10 +65,19 @@ export default {
       const db = env.DB;
       const lists = hub && scope ? checklistService(db, hub, scope) : undefined;
       const reset = hub ? async () => {
-        await Promise.all((['demo-island', ...testTrips] as const).map(trip => checklistService(db, hub, trip).reset()));
+        await Promise.all(['demo-island', ...testTrips, ...testTrips.map(trip => 'ledger/' + trip)]
+          .map(name => testSignals(db, hub, name).signal(true)));
       } : undefined;
-      return await authRoutes(config, service, lists, reset, ledger ? (token, command) =>
-        exchangeLedger(db, { channel: 'session', token }, ledger, command) : undefined)(request);
+      const events = ledger && hub && testSignals(db, hub, 'ledger/' + ledger);
+      const synthetic = ledger && events ? {
+        listen: events.listen,
+        async exchange(token: string, command?: Command) {
+          const result = await exchangeLedger(db, { channel: 'session', token }, ledger, command);
+          if (command) await events.signal();
+          return result;
+        },
+      } : undefined;
+      return await authRoutes(config, service, lists, reset, synthetic)(request);
     } catch {
       // No logging of callback URLs, SQL values or upstream error bodies.
       return unavailable(url);

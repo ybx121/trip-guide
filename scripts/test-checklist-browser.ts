@@ -11,6 +11,8 @@ import { onRequest } from '../server/pages-test';
 import { demoPath, demoRequest, watchPath, protocols, scopeFor, operationsPath, type Operation } from '../src/sync/demo';
 import { testConfig as cfg } from '../src/auth/test-site';
 import { localWorker } from './support/local-worker';
+import { ledgerScope, ledgerRequest, ledgerWatch, ledgerPath, type Command } from '../src/sync/ledger/protocol';
+import { testLedgerPanel } from './support/test-ledger-panel';
 import settings from '../cloudflare/pages-test/wrangler.json';
 
 // Local HTTPS tunnel for Chromium and WebKit. No CONNECT can reach the internet.
@@ -22,6 +24,9 @@ const unexpected: string[] = [];
 const writes: string[] = [];
 const tripWrites: Operation[] = [];
 let drop = false;
+let dropLedger = false;
+const ledgerWrites: Command[] = [];
+let ledgerReads = 0;
 const front = new Miniflare({ ...convertV4MiniflareOptions({
   host: '127.0.0.1', https: true, cf: false, modules: true,
   compatibilityDate: settings.compatibility_date,
@@ -40,7 +45,15 @@ const front = new Miniflare({ ...convertV4MiniflareOptions({
       if (url.origin !== cfg.appOrigin || !url.pathname.startsWith('/v1/')) return new LocalResponse(null, { status: 404 });
       const body = req.body ? await req.text() : undefined;
       const trip = scopeFor(url.pathname);
-      if (trip && trip !== 'demo-island') {
+      const ledger = ledgerScope(url.pathname);
+      let command: Command | undefined;
+      if (ledger) {
+        ledgerReads++;
+        if (url.pathname === ledgerPath(ledger)) {
+          command = ledgerRequest(ledger).parse(JSON.parse(body!)).command;
+          if (command) ledgerWrites.push(command);
+        } else ledgerWatch(ledger).parse(JSON.parse(body!));
+      } else if (trip && trip !== 'demo-island') {
         if (url.pathname === operationsPath(trip)) {
           const payload = protocols[trip].request.parse(JSON.parse(body!));
           if (payload.operation) tripWrites.push(payload.operation);
@@ -61,6 +74,10 @@ const front = new Miniflare({ ...convertV4MiniflareOptions({
           });
         } } },
       });
+      if (dropLedger && command && response.ok) {
+        dropLedger = false;
+        return new LocalResponse(null, { status: 503 });
+      }
       if (drop && trip && url.pathname === operationsPath(trip) && body && JSON.parse(body).operation && response.ok) {
         drop = false;
         return new LocalResponse(null, { status: 503 });
@@ -150,6 +167,20 @@ try {
   assert.deepEqual(unexpected, []);
   assert.equal(errors.length, 0, errors.join());
   console.log('丢失回执后原操作重试只提交一次，无账本、备份或其他业务请求。');
+
+  assert.equal(ledgerReads, 0);
+  await testLedgerPanel(a, b, () => { dropLedger = true; });
+  assert(!dropLedger);
+  assert.equal(ledgerWrites.length, 12);
+  assert.deepEqual(ledgerWrites[0], ledgerWrites[1]);
+  assert.equal(new Set(ledgerWrites.map(c => c.id)).size, 11);
+  const countsByTrip = await (await backend.database()).prepare(`SELECT e.trip, count(*) n, count(r.op_id) receipts,
+    max(r.revision) revision FROM test_ledger_events e LEFT JOIN test_ledger_receipts r USING(channel,trip,op_id)
+    WHERE e.channel='session' GROUP BY e.trip ORDER BY e.trip`).all();
+  assert.deepEqual(countsByTrip.results, [{ trip: 'japan', n: 1, receipts: 1, revision: 1 }, { trip: 'jeju', n: 10, receipts: 10, revision: 10 }]);
+  assert.deepEqual(unexpected, []);
+  assert.equal(errors.length, 0, errors.join());
+  console.log('合成账本断网重开、双向同步、原 ID 补传、两类冲突、AA 结清撤销与多旅行隔离通过。');
 
   const path = { jeju: site + '#/jeju/prep', japan: site + '#/japan' };
   const panel = (p: Page) => p.locator('.trip-checklist');

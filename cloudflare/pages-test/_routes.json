@@ -15,7 +15,11 @@
     "/v1/trips/jeju/operations",
     "/v1/trips/jeju/notifications",
     "/v1/trips/japan/operations",
-    "/v1/trips/japan/notifications"
+    "/v1/trips/japan/notifications",
+    "/v1/test-ledgers/jeju/exchange",
+    "/v1/test-ledgers/jeju/notifications",
+    "/v1/test-ledgers/japan/exchange",
+    "/v1/test-ledgers/japan/notifications"
   ],
   "exclude": []
 }

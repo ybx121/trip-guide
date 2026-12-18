@@ -33,16 +33,13 @@ const caller = `SELECT s.id, min(s.expires,a.expires) AS expires FROM auth_acces
 const inactive = () => new AuthError('session_inactive', 401);
 type Identity = { id: string; expires: number };
 
-export function checklistService(db: D1Database, hub: DurableObjectNamespace, trip: Scope = 'demo-island') {
-  const original = trip === 'demo-island';
-  const table = original ? 'demo_checklist_commits' : 'test_checklist_commits';
-  const where = original ? '' : ' WHERE trip=?';
-  const scope = original ? [] : [trip];
-  const channel = () => hub.get(hub.idFromName('test/' + trip + '/v1'));
-  const auth = (token: string) => {
-    const now = Date.now();
-    return [digest(token), now, now] as const;
-  };
+const auth = (token: string) => {
+  const now = Date.now();
+  return [digest(token), now, now] as const;
+};
+
+export function testSignals(db: D1Database, hub: DurableObjectNamespace, scopeName: string) {
+  const channel = () => hub.get(hub.idFromName('test/' + scopeName + '/v1'));
   const signal = async (reset = false) => {
     const res = await channel().fetch('https://internal/' + (reset ? 'reset' : 'changed'));
     if (!res.ok) throw new AuthError('notify_failed', 503);
@@ -58,6 +55,15 @@ export function checklistService(db: D1Database, hub: DurableObjectNamespace, tr
     });
   }
 
+  return { signal, listen };
+}
+
+export function checklistService(db: D1Database, hub: DurableObjectNamespace, trip: Scope = 'demo-island') {
+  const original = trip === 'demo-island';
+  const table = original ? 'demo_checklist_commits' : 'test_checklist_commits';
+  const where = original ? '' : ' WHERE trip=?';
+  const scope = original ? [] : [trip];
+  const { signal, listen } = testSignals(db, hub, trip);
   async function exchange(token: string, operation?: Operation): Promise<DemoResponse> {
     // Every successful insert commits a complete fixed-size snapshot and the
     // original acknowledgement together. A concurrent winner forces a re-read.

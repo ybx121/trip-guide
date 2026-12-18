@@ -1,4 +1,6 @@
 import { checklistPanel } from './demo-checklist';
+import { syntheticLedgerPanel } from './synthetic-ledger';
+import { ledgerState } from '../sync/ledger/client';
 import { testTrips } from '../sync/demo';
 import { tripReplica } from '../sync/trip-store';
 import { pendingCount, replica } from '../sync/store';
@@ -31,7 +33,7 @@ export function personalSyncSettings() {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   panel.append(element('p', 'ledger-muted', environmentLabel));
-  if (testLogin) panel.append(element('p', 'ledger-muted', '使用真实 GitHub 身份。济州岛和日本的测试清单需在各旅行页面分别开启。账本留在本机。'));
+  if (testLogin) panel.append(element('p', 'ledger-muted', '使用真实 GitHub 身份。济州岛和日本的测试清单需在各旅行页面分别开启。真实账本留在本机。'));
   panel.append(controls, feedback);
   const demo = element('div');
   panel.append(demo);
@@ -44,7 +46,7 @@ export function personalSyncSettings() {
     demo.replaceChildren();
     if (device) {
       panelLife = new AbortController();
-      demo.append(checklistPanel(device, panelLife.signal));
+      demo.append(syntheticLedgerPanel(device, panelLife.signal), checklistPanel(device, panelLife.signal));
     }
   }
   signal.addEventListener('abort', () => panelLife?.abort(), { once: true });
@@ -97,7 +99,7 @@ export function personalSyncSettings() {
 
   function showDevices(devices: Device[]) {
     attach(devices.find(row => row.current)?.id);
-    controls.replaceChildren(element('p', '', testLogin ? '已登录测试环境 · 仅同步测试清单' : '此设备已授权'));
+    controls.replaceChildren(element('p', '', testLogin ? '已登录测试环境 · 仅同步测试清单与合成账本' : '此设备已授权'));
     const list = element('ul', 'personal-devices');
     for (const device of devices) {
       const row = element('li');
@@ -125,6 +127,7 @@ export function personalSyncSettings() {
         for (const trip of testTrips) {
           const data = await tripReplica(trip, device);
           if (data) pending += pendingCount(data);
+          pending += (await ledgerState(trip, device)).queue.length;
         }
       } else {
         pending = await localTransaction(['pending'], 'readonly', async tx =>

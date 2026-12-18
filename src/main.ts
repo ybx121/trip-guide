@@ -150,7 +150,10 @@ async function startIdentity() {
     const { handleIdentityReturn } = await import('./auth/client');
     if (await handleIdentityReturn(authReturn) && !parseRoute(location.hash).trip) openHomeSettings();
   }
-  if (testLogin) (await import('./sync/client')).resumeChecklist();
+  if (testLogin) {
+    (await import('./sync/client')).resumeChecklist();
+    (await import('./sync/ledger/client')).resumeLedgers();
+  }
 }
 if (identityBuild) void startIdentity();
 

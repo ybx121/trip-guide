@@ -27,6 +27,6 @@
     "AUTH_ENABLED": "true",
     "DEMO_CHECKLIST_ENABLED": "true", "TRIP_CHECKLIST_ENABLED": "true",
     "TEST_LEDGER_ENABLED": "true",
-    "TEST_WORKER_VERSION": "0.8.0-beta.8"
+    "TEST_WORKER_VERSION": "0.8.0-beta.9"
   }
 }

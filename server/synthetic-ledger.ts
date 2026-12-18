@@ -1,31 +1,14 @@
 import { z } from 'zod';
 import { balances, expenseHome, me, type Expense, type Ledger } from '../src/ledger/model';
-import { testTrips, type TestTrip } from '../src/sync/demo';
+import type { TestTrip } from '../src/sync/demo';
+import { sample, type Command } from '../src/sync/ledger/protocol';
+export { commandSchema, ledgerPath, ledgerRequest, ledgerTrip, type Command } from '../src/sync/ledger/protocol';
 import { commitOperation, prepare, startBook, type Book } from '../src/sync/ledger/replay';
 import { commitDecision, proposals, type Choice } from '../src/sync/ledger/decisions';
 import { packExpense } from '../src/sync/ledger/amount';
 import { AuthError } from './auth/policy';
 
-export const ledgerPath = (trip: TestTrip) => '/v1/test-ledgers/' + trip + '/exchange';
-export const ledgerTrip = (path: string) => testTrips.find(trip => ledgerPath(trip) === path);
 export type Channel = 'session' | 'probe';
-const id = z.uuidv4();
-const version = z.int().min(0).max(64);
-const slot = z.enum(['meal', 'bus', 'hotel']);
-const sample = z.enum(['shared', 'corrected', 'fractional']);
-const hash = z.string().regex(/^[a-f0-9]{64}$/);
-export const commandSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ id, kind: z.literal('create'), slot, sample, base: z.literal(0) }),
-  z.strictObject({ id, kind: z.literal('edit'), slot, sample, base: version.positive() }),
-  z.strictObject({ id, kind: z.literal('delete'), slot, base: version.positive() }),
-  z.strictObject({ id, kind: z.literal('resolve'), conflictId: id, pick: z.enum(['candidate', 'current']), basis: version }),
-  z.strictObject({ id, kind: z.literal('settle'), suggestionId: hash, basis: version }),
-  z.strictObject({ id, kind: z.literal('undo'), suggestionId: hash, basis: version }),
-]);
-export type Command = z.infer<typeof commandSchema>;
-export const ledgerRequest = (trip: TestTrip) => z.strictObject({
-  protocol: z.literal(1), trip: z.literal(trip), command: commandSchema.optional(),
-});
 
 // Fixed fixtures, including the timestamp. Neither requests nor D1 can supply
 // amounts, rates, identities, arbitrary ledger objects, labels or free text.
@@ -93,9 +76,10 @@ export function summary(book: Book) {
     })),
     deleted: book.ledger.deleted, balances: balances(book.ledger).map(row => row.balance),
     suggestions: available(book), settlements: [...book.claims].map(([suggestionId, c]) =>
-      ({ suggestionId, revoked: !!c.revokedAt, amountFen: c.entry.amount })),
+      ({ suggestionId, from: c.entry.from, to: c.entry.to, revoked: !!c.revokedAt, amountFen: c.entry.amount })),
     conflicts: [...book.conflicts].filter(([, c]) => !c.resolvedAt).map(([id, c]) => ({
-      id, confirmedFen: c.confirmed ? expenseHome(c.confirmed) : null, candidateFen: c.candidate ? expenseHome(c.candidate) : null,
+      id, slot: c.operation.change.kind === 'delete' ? c.operation.change.id : c.operation.change.expense.id,
+      baseFen: c.base ? expenseHome(c.base) : null, confirmedFen: c.confirmed ? expenseHome(c.confirmed) : null, candidateFen: c.candidate ? expenseHome(c.candidate) : null,
     })),
   };
 }

@@ -1,3 +1,4 @@
+import { ledgerScope, ledgerWatchPath, ledgerResponse } from '../src/sync/ledger/protocol';
 import { scopeFor, protocols, notificationsPath, operationsPath } from '../src/sync/demo';
 import { checkedAuthorizationUrl } from '../src/auth/authorization';
 import { authCallbackPath, githubAuthorizeUrl } from '../src/auth/config';
@@ -7,7 +8,7 @@ import { callbackError, callbackQuery, callbackResponse, privateHeaders } from '
 
 type PagesContext = {
   request: Request;
-  env: { AUTH_TEST?: { fetch(request: Request): Promise<Response> }; AUTH_PROXY_ENABLED?: string; DEMO_CHECKLIST_ENABLED?: string; TRIP_CHECKLIST_ENABLED?: string };
+  env: { AUTH_TEST?: { fetch(request: Request): Promise<Response> }; AUTH_PROXY_ENABLED?: string; DEMO_CHECKLIST_ENABLED?: string; TRIP_CHECKLIST_ENABLED?: string; TEST_LEDGER_ENABLED?: string };
 };
 
 const reject = (status: number) => new Response(null, { status, headers: privateHeaders });
@@ -19,6 +20,8 @@ export async function onRequest({ request, env }: PagesContext) {
   const health = path === '/health', callback = path === authCallbackPath;
   const devices = path === '/v1/devices', revoke = /^\/v1\/devices\/[\w-]{22}\/revoke$/.test(path);
   const scope = scopeFor(path);
+  const ledger = ledgerScope(path);
+  const watch = (ledger && path === ledgerWatchPath(ledger)) || (scope && path === notificationsPath(scope));
   const feature = scope === 'demo-island' ? env.DEMO_CHECKLIST_ENABLED : env.TRIP_CHECKLIST_ENABLED;
   const fail = callback ? callbackError : reject;
   const origin = request.headers.get('Origin');
@@ -28,7 +31,8 @@ export async function onRequest({ request, env }: PagesContext) {
   if (url.origin !== testOrigin || (environment !== null && environment !== 'test') ||
       (origin !== null && origin !== testOrigin && !(callback && origin === 'https://github.com'))) return fail(403);
   if (scope && (!enabled || feature !== 'true')) return reject(404);
-  if (!scope && !health && !callback && !devices && !revoke && !posts.has(path)) return reject(404);
+  if (ledger && (!enabled || env.TEST_LEDGER_ENABLED !== 'true')) return reject(404);
+  if (!ledger && !scope && !health && !callback && !devices && !revoke && !posts.has(path)) return reject(404);
   if (request.method !== (health || callback || devices ? 'GET' : 'POST')) return fail(405);
   if (!callback && url.search) return reject(400);
 
@@ -47,7 +51,7 @@ export async function onRequest({ request, env }: PagesContext) {
     if (environment !== 'test' || (!origin && !sameOriginGet) || (site && site !== 'same-origin')) return reject(403);
     const headers = new Headers({ Origin: testOrigin, 'X-Trip-Environment': 'test' });
     init.headers = headers;
-    if (enabled && (devices || revoke || scope)) {
+    if (enabled && (devices || revoke || scope || ledger)) {
       const bearer = request.headers.get('Authorization') ?? '';
       if (!/^Bearer [\w-]{43}$/.test(bearer)) return reject(401);
       headers.set('Authorization', bearer);
@@ -67,7 +71,7 @@ export async function onRequest({ request, env }: PagesContext) {
     const { headers, status } = response;
     if (response.redirected || headers.get('cache-control') !== 'no-store' || headers.has('set-cookie')) return fail(502);
     if (callback) return callbackResponse(response, enabled);
-    if (scope && path === notificationsPath(scope) && status === 200 && !headers.has('location') &&
+    if (watch && status === 200 && !headers.has('location') &&
         headers.get('content-type') === 'text/event-stream') {
       return new Response(response.body, { headers: { ...privateHeaders, 'Content-Type': 'text/event-stream' } });
     }
@@ -84,6 +88,11 @@ export async function onRequest({ request, env }: PagesContext) {
     if (status !== 200) {
       if (status < 400 || status >= 600 || typeof data.error !== 'string' || !/^[a-z_]{1,64}$/.test(data.error)) return reject(502);
       return Response.json({ error: data.error }, { status, headers: privateHeaders });
+    }
+    if (ledger) {
+      const parsed = ledgerResponse(ledger).safeParse(data);
+      if (watch || !parsed.success) return reject(502);
+      return Response.json(parsed.data, { headers: privateHeaders });
     }
     if (scope) {
       const parsed = protocols[scope].response.safeParse(data);

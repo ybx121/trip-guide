@@ -10,6 +10,42 @@ import routes from '../cloudflare/pages-test/_routes.json';
 import { onRequest } from '../server/pages-test';
 
 describe('独立测试站的构建与身份边界', () => {
+  it('合成账本仅允许同源测试会话，拒绝预览、跨旅行、附带真实数据的回包', async () => {
+    const headers = { Origin: testOrigin, 'X-Trip-Environment': 'test', 'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + 'a'.repeat(43) };
+    const book = { environment: 'test', protocol: 1, synthetic: true, trip: 'jeju', revision: 0, entries: [],
+      deleted: [], suggestions: [], balances: [0, 0, 0], conflicts: [], settlements: [] };
+    let calls = 0;
+    let reply: unknown = book;
+    const env = { ...site.env.production.vars, AUTH_TEST: { async fetch(input: Request) {
+      calls++;
+      expect(input.headers.get('Authorization')).toBe(headers.Authorization);
+      expect(input.headers.has('Cookie')).toBe(false);
+      return Response.json({ book: reply, receipt: null }, { headers: { 'Cache-Control': 'no-store' } });
+    } } };
+    const run = (path: string, extra = {}, config = env, origin = testOrigin) => onRequest({ env: config,
+      request: new Request(origin + '/v1/test-ledgers/' + path, { method: 'POST',
+        headers: { ...headers, Cookie: 'ignored', ...extra }, body: JSON.stringify({ protocol: 1, trip: 'jeju' }) }) });
+    for (const path of ['jeju/exchange', 'jeju/notifications']) {
+      expect((await run(path, {}, { ...env, TEST_LEDGER_ENABLED: 'false' })).status).toBe(404);
+      expect((await run(path, {}, { ...env, AUTH_PROXY_ENABLED: 'false' })).status).toBe(404);
+      expect((await run(path, { Origin: 'https://ybx121.github.io' })).status).toBe(403);
+      expect((await run(path, { 'X-Trip-Environment': 'production' })).status).toBe(403);
+      expect((await run(path, { Authorization: '' })).status).toBe(401);
+      expect((await run(path, {}, env, 'https://preview.example.org')).status).toBe(403);
+    }
+    expect((await run('other/exchange')).status).toBe(404);
+    expect(calls).toBe(0);
+    expect((await run('jeju/exchange')).status).toBe(200);
+    expect((await run('japan/exchange')).status).toBe(502);
+    expect((await run('jeju/notifications')).status).toBe(502);
+    for (const override of [{ synthetic: false }, { environment: 'production' }, { ledger: {} },
+      { balances: [1, 0, 0] }, { revision: 1, entries: [{ slot: 'meal', version: 1, amountFen: 102 }] }]) {
+      reply = { ...book, ...override };
+      expect((await run('jeju/exchange')).status).toBe(502);
+    }
+  });
+
   it('测试 Pages 只有固定站点绑定独立测试 Worker，没有预览绑定、数据库或公网上游', () => {
     expect(validateAuthConfig(testConfig, testOrigin)).toEqual(testConfig);
     expect(testOrigin).toBe('https://trip-guide-test-ybx121.pages.dev');
@@ -21,7 +57,7 @@ describe('独立测试站的构建与身份边界', () => {
     expect(site).not.toHaveProperty('d1_databases');
     expect(api.name).toBe('trip-guide-sync-test');
     expect(site.env).toEqual({
-      production: { vars: { AUTH_PROXY_ENABLED: 'true', DEMO_CHECKLIST_ENABLED: 'true', TRIP_CHECKLIST_ENABLED: 'true' }, services: [{ binding: 'AUTH_TEST', service: api.name }] },
+      production: { vars: { AUTH_PROXY_ENABLED: 'true', DEMO_CHECKLIST_ENABLED: 'true', TRIP_CHECKLIST_ENABLED: 'true', TEST_LEDGER_ENABLED: 'true' }, services: [{ binding: 'AUTH_TEST', service: api.name }] },
       preview: { services: [] },
     });
     expect(routes).toEqual({ version: 1, include: [
@@ -32,6 +68,8 @@ describe('独立测试站的构建与身份边界', () => {
       '/v1/trips/jeju/notifications',
       '/v1/trips/japan/operations',
       '/v1/trips/japan/notifications',
+      '/v1/test-ledgers/jeju/exchange', '/v1/test-ledgers/jeju/notifications',
+      '/v1/test-ledgers/japan/exchange', '/v1/test-ledgers/japan/notifications',
     ], exclude: [] });
     expect(api.workers_dev).toBe(false);
     expect(api.preview_urls).toBe(false);
@@ -45,7 +83,7 @@ describe('独立测试站的构建与身份边界', () => {
       APP_ENV: 'test', APP_ORIGIN: testOrigin, APP_RETURN_URL: testConfig.appReturnUrl,
       GITHUB_CLIENT_ID: testConfig.clientId, GITHUB_REDIRECT_URI: testConfig.redirectUri,
       GITHUB_ALLOWED_USER_ID: String(testConfig.owner), AUTH_ENABLED: 'true', DEMO_CHECKLIST_ENABLED: 'true', TRIP_CHECKLIST_ENABLED: 'true',
-      TEST_LEDGER_ENABLED: 'true', TEST_WORKER_VERSION: '0.8.0-beta.8',
+      TEST_LEDGER_ENABLED: 'true', TEST_WORKER_VERSION: '0.8.0-beta.9',
     });
   });
 

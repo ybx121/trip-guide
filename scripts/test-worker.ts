@@ -210,7 +210,7 @@ try {
   const corrected = { id: crypto.randomUUID(), kind: 'edit', slot: 'meal', sample: 'corrected', base: 1 } as const;
   await client('jeju', corrected);
   const ledgerConflict = await ledger(second)('jeju', { ...corrected, id: conflictId, sample: 'fractional' });
-  assert.deepEqual(ledgerConflict.book.conflicts, [{ id: conflictId, confirmedFen: 303, candidateFen: 5778 }]);
+  assert.deepEqual(ledgerConflict.book.conflicts, [{ id: conflictId, slot: 'meal', baseFen: 101, confirmedFen: 303, candidateFen: 5778 }]);
   assert.deepEqual(ledgerConflict.book.suggestions, []);
   const solved = (await client('jeju', { kind: 'resolve', id: crypto.randomUUID(), conflictId, pick: 'current',
     basis: ledgerConflict.book.revision })).book;

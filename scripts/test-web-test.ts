@@ -280,7 +280,7 @@ try {
       await page.goto(website);
       await page.reload();
       const panel = await settingsPanel(page);
-      const signedIn = '已登录测试环境 · 仅同步测试清单';
+      const signedIn = '已登录测试环境 · 仅同步测试清单与合成账本';
       const font = panel.getByRole('combobox', { name: '正文' });
       assert.equal(await font.inputValue(), '');
       await font.selectOption('song');
