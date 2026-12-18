@@ -1,14 +1,18 @@
 # Trip Guide · 旅行指南
 
-- **[打开旅行指南（正式站点）](https://ybx121.github.io/trip-guide/)**
-- **[打开离线修复测试版（Pages，本轮先试）](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · 候选入口，仅用合成资料
-- [打开原静态测试版（Workers）](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
+**本分支**　[codex/offline-connectivity · 源码 v0.6.0](https://github.com/ybx121/trip-guide/tree/codex/offline-connectivity) · [对应的 Pages 构建清单 v0.6.0](https://8360bb2e.trip-guide-test-ybx121.pages.dev/trip-guide/offline-resources.json)
 
-在 iPad Safari 和 Windows Edge 里直接点上面的 Pages 链接。看到「测试环境 · 仅用合成资料」和「基础阅读已就绪」后，另装测试版，从新图标打开并下载济州岛离线包。旧图标仍指向原站，两个测试域名的数据各自保存。详见[本轮入口与安装步骤](docs/manual-acceptance-checklist.md#static-test-site)和[离线修复后续测试方案 v0.1.0](fix/trip-guide-offline-test-plan-v0.1.0.md)。
+- **[正式版 v0.7.0 · main](https://ybx121.github.io/trip-guide/)**
+- **[Pages 同步测试版 v0.8.0-beta.9 · codex/offline-connectivity](https://trip-guide-test-ybx121.pages.dev/trip-guide/)** · 电脑和 iPad 共用此入口，当前部署来自 [codex/test-synthetic-ledger · v0.8.0-beta.9](https://github.com/ybx121/trip-guide/tree/codex/test-synthetic-ledger)
+- [原静态测试版 v0.6.0 · Workers](https://trip-guide-web-test.ybx121.workers.dev/trip-guide/) · 保留原安装和资料，供网络对照
+
+上方链接打开当前部署，切换 Git 分支不会切换网站版本。以下说明保留本分支开发时的功能范围。
+
+此前在 iPad Safari 和 Windows Edge 验收的是 Pages v0.6.0 离线修复版。看到「测试环境 · 仅用合成资料」和「基础阅读已就绪」后，另装测试版，从新图标打开并下载济州岛离线包。旧图标仍指向原站，两个测试域名的数据各自保存。详见[本轮入口与安装步骤](docs/manual-acceptance-checklist.md#static-test-site)和[离线修复后续测试方案 v0.1.0](fix/trip-guide-offline-test-plan-v0.1.0.md)。
 
 在同一应用中阅读多份旅行攻略，离线勾选清单、记账、计算 AA 分账并导出 A4 PDF。当前工作区已完成 [v0.6.0 第二阶段本地身份验证开发](docs/releases/v0.6.0-auth-phase-2-local.md)。
 
-[跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果、[Cloudflare Workers Static Assets 测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)和[历次设计版本](design/trip-guide-sync-design-v0.3.0.md#record)。自动同步尚未开放。
+[跨设备同步设计方案 v0.3.0](design/trip-guide-sync-design-v0.3.0.md) 记录了本地开发成果、[Cloudflare Workers Static Assets 测试前端方案](design/trip-guide-sync-design-v0.3.0.md#test-frontend)和[历次设计版本](design/trip-guide-sync-design-v0.3.0.md#record)。该分支的 v0.6.0 未开放自动同步。
 
 ## 本地预览
 
@@ -37,7 +41,7 @@ npm run dev -- --host
 
 在原浏览器或原主屏幕安装实例打开旅行，v0.5.0 会读取旧账本和清单，把已确认的旧清单键转换为稳定事项 ID。旧数据源保留供核对。迁移遇到读取错误时可重试，早先写入的清单如果无法匹配，会显示在旅行「设置 → 待核对资料」。请在原设备核对笔数、金额和勾选状态，并保留原备份。
 
-清单与账本修改在本机事务提交后生效，旅行设置显示待上传条数。自动同步尚未开放。旧的私人手写保留在原设备，v0.5.0 暂停手写功能。
+清单与账本修改在本机事务提交后生效，旅行设置显示待上传条数。该分支的 v0.6.0 未开放自动同步。旧的私人手写保留在原设备，v0.5.0 暂停手写功能。
 
 ## 离线安装
 
