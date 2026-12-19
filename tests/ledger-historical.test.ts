@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { expect, it, vi } from 'vitest';
 import { expense, scope } from '../scripts/support/ledger-fixtures';
-import { emptyHistory, historicalCopy, mappedCopy } from '../scripts/support/historical-copies';
+import { emptyHistory, historicalCopy, mappedCopy } from '../src/sync/ledger/history-samples';
 import { LedgerLab } from '../scripts/support/ledger-lab';
 import { balances, expenseHome, me, type Expense } from '../src/ledger/model';
 import { commitHistory, historyTotals, previewHistory, type HistoryBatch } from '../src/sync/ledger/historical';

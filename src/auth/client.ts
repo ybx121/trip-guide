@@ -8,6 +8,7 @@ import {
 } from './protocol';
 
 import { operationsPath, notificationsPath, protocols, type Scope, type Operation } from '../sync/demo';
+import { historyPath, historyResponse, type HistoryCommand } from '../sync/ledger/history-protocol';
 import { ledgerPath, ledgerWatchPath, ledgerResponse, type Command } from '../sync/ledger/protocol';
 import type { TestTrip } from '../sync/demo';
 import { localIdentityEnabled, testLogin } from './runtime';
@@ -306,6 +307,8 @@ function createClient() {
     });
   }
 
+  const exchangeHistory = testLogin ? (device: string, command?: HistoryCommand) => authorized(access =>
+    request(historyPath, historyResponse, { protocol: 1, command }, access), device) : undefined;
   const exchangeLedger = testLogin ? (trip: TestTrip, device: string, command?: Command) => authorized(access =>
     request(ledgerPath(trip), ledgerResponse(trip), { protocol: 1, trip, command }, access), device) : undefined;
   const checklist = testLogin ? {
@@ -335,7 +338,7 @@ function createClient() {
   } : undefined;
 
   return {
-    exchangeLedger, checklist, events, begin, cancel, pendingPair: () => {
+    exchangeHistory, exchangeLedger, checklist, events, begin, cancel, pendingPair: () => {
       const attempt = activeAttempt();
       return attempt?.mode === 'pair' ? authorizationUrl(attempt.authorizationUrl) : undefined;
     },

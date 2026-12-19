@@ -19,7 +19,8 @@
     "/v1/test-ledgers/jeju/exchange",
     "/v1/test-ledgers/jeju/notifications",
     "/v1/test-ledgers/japan/exchange",
-    "/v1/test-ledgers/japan/notifications"
+    "/v1/test-ledgers/japan/notifications",
+    "/v1/test-history/exchange"
   ],
   "exclude": []
 }

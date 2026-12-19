@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { operationsPath, notificationsPath, protocols, scopeFor } from '../../src/sync/demo';
 import type { checklistService } from '../demo-checklist';
+import { historyPath, historyRequest, type HistoryCommand } from '../../src/sync/ledger/history-protocol';
 import { ledgerRequest, ledgerScope, ledgerWatch, ledgerWatchPath, type Command } from '../../src/sync/ledger/protocol';
 import { returnPrefix, idPattern, pairPattern, secretPattern } from '../../src/auth/protocol';
 import { type AuthConfig } from '../../src/auth/config';
@@ -96,7 +97,8 @@ const loginErrors: Record<string, string> = {
 };
 
 export function authRoutes(config: AuthConfig, service: AuthHandlers, checklist?: ReturnType<typeof checklistService>,
-  reset?: () => Promise<void>, synthetic?: { exchange(token: string, command?: Command): Promise<unknown>; listen(token: string): Promise<Response> }) {
+  reset?: () => Promise<void>, synthetic?: { exchange(token: string, command?: Command): Promise<unknown>; listen(token: string): Promise<Response> },
+  history?: (token: string, command?: HistoryCommand) => Promise<unknown>) {
   const callbackUrl = new URL(config.redirectUri);
   return async (request: Request) => {
     const url = new URL(request.url);
@@ -147,6 +149,11 @@ export function authRoutes(config: AuthConfig, service: AuthHandlers, checklist?
 
       if (url.pathname === '/v1/devices' && request.method === 'GET') return json({ devices: await service.devices(bearer(request)) });
       if (request.method !== 'POST') throw new AuthError('invalid_method', 405);
+      if (history && url.pathname === historyPath) {
+        const token = bearer(request);
+        const input = await parse(request, historyRequest);
+        return json(await history(token, input.command));
+      }
       const trip = ledgerScope(url.pathname);
       if (synthetic && trip) {
         const token = bearer(request);

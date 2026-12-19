@@ -6,6 +6,8 @@ import { githubProvider } from './auth/github';
 import { authRoutes, callbackPage, privateHeaders } from './auth/routes';
 import { checklistService, testSignals } from './demo-checklist';
 import { ledgerScope, type Command } from '../src/sync/ledger/protocol';
+import { historyPath, type HistoryCommand } from '../src/sync/ledger/history-protocol';
+import { exchangeHistory } from './history-d1';
 import { exchangeLedger } from './synthetic-ledger-d1';
 import { scopeFor, testTrips } from '../src/sync/demo';
 export { ChecklistSignals } from './demo-checklist';
@@ -21,6 +23,7 @@ export type TestBindings = {
   DEMO_CHECKLIST_ENABLED?: string;
   TRIP_CHECKLIST_ENABLED?: string;
   TEST_LEDGER_ENABLED?: string;
+  TEST_HISTORY_ENABLED?: string;
   TEST_WORKER_VERSION?: string;
   SIGNALS?: DurableObjectNamespace;
   DB?: D1Database;
@@ -46,7 +49,8 @@ export default {
     const scope = scopeFor(url.pathname);
     const ledger = env.TEST_LEDGER_ENABLED === 'true' && env.SIGNALS && ledgerScope(url.pathname);
     const enabled = (scope === 'demo-island' ? env.DEMO_CHECKLIST_ENABLED : env.TRIP_CHECKLIST_ENABLED) === 'true';
-    if (!ledger && !(scope && enabled && env.SIGNALS) && !/^\/v1\/(?:auth\/|devices(?:\/|$))/.test(url.pathname)) {
+    const history = env.TEST_HISTORY_ENABLED === 'true' && url.pathname === historyPath;
+    if (!history && !ledger && !(scope && enabled && env.SIGNALS) && !/^\/v1\/(?:auth\/|devices(?:\/|$))/.test(url.pathname)) {
       return new Response(null, { status: 404, headers: privateHeaders });
     }
     if (env.AUTH_ENABLED !== 'true' || !env.DB || !env.GITHUB_CLIENT_SECRET?.trim() ||
@@ -77,7 +81,8 @@ export default {
           return result;
         },
       } : undefined;
-      return await authRoutes(config, service, lists, reset, synthetic)(request);
+      const imports = history ? (token: string, command?: HistoryCommand) => exchangeHistory(db, token, command) : undefined;
+      return await authRoutes(config, service, lists, reset, synthetic, imports)(request);
     } catch {
       // No logging of callback URLs, SQL values or upstream error bodies.
       return unavailable(url);

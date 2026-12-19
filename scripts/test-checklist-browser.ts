@@ -12,6 +12,7 @@ import { demoPath, demoRequest, watchPath, protocols, scopeFor, operationsPath, 
 import { testConfig as cfg } from '../src/auth/test-site';
 import { localWorker } from './support/local-worker';
 import { ledgerScope, ledgerRequest, ledgerWatch, ledgerPath, type Command } from '../src/sync/ledger/protocol';
+import { historyPath, historyRequest, type HistoryCommand } from '../src/sync/ledger/history-protocol';
 import { testLedgerPanel } from './support/test-ledger-panel';
 import settings from '../cloudflare/pages-test/wrangler.json';
 
@@ -24,7 +25,8 @@ const unexpected: string[] = [];
 const writes: string[] = [];
 const tripWrites: Operation[] = [];
 let drop = false;
-let dropLedger = false;
+let dropLedger = false, dropHistory = false;
+const historyWrites: HistoryCommand[] = [];
 const ledgerWrites: Command[] = [];
 let ledgerReads = 0;
 const front = new Miniflare({ ...convertV4MiniflareOptions({
@@ -47,7 +49,11 @@ const front = new Miniflare({ ...convertV4MiniflareOptions({
       const trip = scopeFor(url.pathname);
       const ledger = ledgerScope(url.pathname);
       let command: Command | undefined;
-      if (ledger) {
+      let historical: HistoryCommand | undefined;
+      if (url.pathname === historyPath) {
+        historical = historyRequest.parse(JSON.parse(body!)).command;
+        if (historical) historyWrites.push(historical);
+      } else if (ledger) {
         ledgerReads++;
         if (url.pathname === ledgerPath(ledger)) {
           command = ledgerRequest(ledger).parse(JSON.parse(body!)).command;
@@ -74,6 +80,10 @@ const front = new Miniflare({ ...convertV4MiniflareOptions({
           });
         } } },
       });
+      if (dropHistory && historical && response.ok) {
+        dropHistory = false;
+        return new LocalResponse(null, { status: 503 });
+      }
       if (dropLedger && command && response.ok) {
         dropLedger = false;
         return new LocalResponse(null, { status: 503 });
@@ -181,6 +191,54 @@ try {
   assert.deepEqual(unexpected, []);
   assert.equal(errors.length, 0, errors.join());
   console.log('合成账本断网重开、双向同步、原 ID 补传、两类冲突、AA 结清撤销与多旅行隔离通过。');
+
+  {
+    const open = '打开合成历史账本';
+    const area = (p: Page) => p.locator('.synthetic-history');
+    const see = (p: Page, value: string | RegExp) => area(p).getByText(value, { exact: true }).waitFor();
+    const click = (p: Page, name: string) => area(p).getByRole('button', { name, exact: true }).click();
+    assert.equal(historyWrites.length, 0);
+    await click(a, open);
+    await see(a, '历史账本版本 0 · 0 笔支出 · ¥0.00');
+    await click(a, '确认导入电脑副本');
+    await see(a, '历史账本版本 1 · 10 笔支出 · ¥863.11');
+    await click(b, open);
+    await see(b, '历史账本版本 1 · 10 笔支出 · ¥863.11');
+    assert.equal(await area(b).getByText('确认合并 iPad 副本').count(), 0);
+    await click(b, '确认两边的乙是同一人');
+    await see(b, '预计新增 17 笔支出，合计 27 笔 · ¥898.64');
+    assert.equal(historyWrites.length, 1);
+    await b.context().setOffline(true);
+    await see(b, /离线 · 无待上传/);
+    await click(b, '确认合并 iPad 副本');
+    await see(b, '离线 · 历史副本待上传 1 条');
+    await b.reload();
+    await button(b, '设置').click();
+    await click(b, open);
+    await see(b, '离线 · 历史副本待上传 1 条');
+    await see(b, '历史账本版本 1 · 10 笔支出 · ¥863.11');
+    assert.equal(historyWrites.length, 1);
+    dropHistory = true;
+    await b.context().setOffline(false);
+    const final = '历史账本版本 2 · 27 笔支出 · ¥898.64';
+    await see(b, final);
+    assert(!dropHistory);
+    assert.deepEqual(historyWrites[1], historyWrites[2]);
+    await click(a, '刷新历史副本');
+    await see(a, final);
+    for (const p of [a, b]) {
+      await see(p, '我应收 ¥848.76 · 乙应付 ¥400.13 · 丙应付 ¥448.63');
+      await click(p, '重复导入本机副本');
+      await see(p, '重复导入已核对，新增 0 笔。');
+      await see(p, final);
+      await click(p, '收起合成历史账本');
+    }
+    const counts = await (await backend.database()).prepare(`SELECT count(*) n, max(revision) revision,
+      count(distinct actor) actors, sum(outcome='applied') applied FROM test_history_imports`).first();
+    assert.deepEqual(counts, { n: 4, revision: 2, actors: 2, applied: 2 });
+    assert.equal(historyWrites.length, 5);
+    console.log('历史副本通过双端合并、成员确认、离线重开、丢失回执补传及双方重复导入。');
+  }
 
   const path = { jeju: site + '#/jeju/prep', japan: site + '#/japan' };
   const panel = (p: Page) => p.locator('.trip-checklist');

@@ -1,4 +1,4 @@
-// Pure first-merge rehearsal. Only the synthetic test harness imports this module.
+// Pure first-merge rehearsal. Shared by the isolated synthetic test client and Worker.
 // There is deliberately no file reader, live ledger store, HTTP or backup adapter.
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
@@ -17,6 +17,7 @@ export type HistoryBatch = {
 };
 type Entry = Ledger['entries'][number];
 const hash = (value: unknown) => bytesToHex(sha256(new TextEncoder().encode(canonical(value))));
+export const ledgerDigest = (ledger: Ledger) => hash(ledger);
 
 function identify(book: Book, batch: HistoryBatch) {
   if (!sameValue(book.scope, batch.scope) || !batch.scope.owner.startsWith('synthetic-') ||
@@ -162,7 +163,7 @@ function calculate(book: Book, batch: HistoryBatch) {
   const changed = !sameValue(target, ledger);
   const next = changed ? { ...book, revision: book.revision + 1, ledger, versions, prepaid, history } : book;
   const preview = {
-    ...identity, basis: book.revision, result: hash(ledger), added, skipped, possibleDuplicates,
+    ...identity, basis: book.revision, result: ledgerDigest(ledger), added, skipped, possibleDuplicates,
     mapping: mapped.mapping, deleted: ledger.deleted, deletedMembers: ledger.deletedMembers ?? [],
     settings: { split: settings.split, fx: { ...settings.fx } },
     keptDefaults: !initial && (settings.split !== defaults.split || !sameValue(settings.fx, defaults.fx)),

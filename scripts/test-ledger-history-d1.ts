@@ -2,7 +2,7 @@
 // migration or new command in the Pages / Worker protocol.
 import assert from 'node:assert/strict';
 import { localWorker } from './support/local-worker';
-import { emptyHistory, historicalCopy, mappedCopy } from './support/historical-copies';
+import { emptyHistory, historicalCopy, mappedCopy } from '../src/sync/ledger/history-samples';
 import { canonical } from '../src/store/local-ledger';
 import { checkedBaseline } from '../src/sync/ledger/amount';
 import { commitHistory, historyTotals, previewHistory, type HistoryBatch, type HistoryPreview, type HistoryReceipt } from '../src/sync/ledger/historical';

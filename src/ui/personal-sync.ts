@@ -1,4 +1,6 @@
 import { checklistPanel } from './demo-checklist';
+import { historyPanel } from './history-panel';
+import { historyState } from '../sync/ledger/history-client';
 import { syntheticLedgerPanel } from './synthetic-ledger';
 import { ledgerState } from '../sync/ledger/client';
 import { testTrips } from '../sync/demo';
@@ -46,7 +48,7 @@ export function personalSyncSettings() {
     demo.replaceChildren();
     if (device) {
       panelLife = new AbortController();
-      demo.append(syntheticLedgerPanel(device, panelLife.signal), checklistPanel(device, panelLife.signal));
+      demo.append(historyPanel(device, panelLife.signal), syntheticLedgerPanel(device, panelLife.signal), checklistPanel(device, panelLife.signal));
     }
   }
   signal.addEventListener('abort', () => panelLife?.abort(), { once: true });
@@ -124,6 +126,7 @@ export function personalSyncSettings() {
       let pending = 0;
       if (testLogin && device) {
         pending = pendingCount(await replica(device));
+        if ((await historyState(device)).pending) pending++;
         for (const trip of testTrips) {
           const data = await tripReplica(trip, device);
           if (data) pending += pendingCount(data);

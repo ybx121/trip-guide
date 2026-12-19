@@ -62,7 +62,7 @@ npm run dev -- --host
 - [第三阶段并发测试](tests/ledger-concurrency.test.ts)交换两端提交顺序，核对独立字段合并、金额和分摊冲突、删除与编辑、冲突解决、重复结清与撤销、过期建议、平账后补传及事务回滚。只运行这一组可用 `npm test -- tests/ledger-concurrency.test.ts`。
 - [浏览器验证](scripts/test-ledger-browser.ts)在每个引擎中重启四次，通过 IndexedDB 核对离线队列、回执丢失、删除冲突、另建新记录、并发结清与撤销、旧建议重放及历史副本重复导入。浏览器页面由测试脚本在本地提供，未验证 iPad 真机或线上网络。
 
-**第四阶段第三步 · 2026-12-19 · 本地验证**　[两份合成历史副本](scripts/support/historical-copies.ts)分别含 20 笔格式 1 支出和 10 笔格式 2 支出。先[预览并确认成员对应关系](src/sync/ledger/historical.ts)，再核对金额和记录。相同 ID 且内容一致的 3 笔支出和 1 笔结清各保留一次。两笔不同 ID 的 0.10 日元消费分别舍入到人民币 1 分，提示疑似重复，两笔都保留。
+**第四阶段第三步 · 2026-12-19 · 本地验证**　[两份合成历史副本](src/sync/ledger/history-samples.ts)分别含 20 笔格式 1 支出和 10 笔格式 2 支出。先[预览并确认成员对应关系](src/sync/ledger/historical.ts)，再核对金额和记录。相同 ID 且内容一致的 3 笔支出和 1 笔结清各保留一次。两笔不同 ID 的 0.10 日元消费分别舍入到人民币 1 分，提示疑似重复，两笔都保留。
 
 | [首次合并验收](tests/ledger-historical.test.ts) | 预期与实测 |
 |---|---|

@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 import { chromium, webkit, type Page } from 'playwright';
 import type { LedgerLab } from './support/ledger-lab';
 import type * as Fixtures from './support/ledger-fixtures';
-import type * as HistoryFixtures from './support/historical-copies';
+import type * as HistoryFixtures from '../src/sync/ledger/history-samples';
 import type { historyTotals } from '../src/sync/ledger/historical';
 import type { balances } from '../src/ledger/model';
 import type { proposals } from '../src/sync/ledger/decisions';
@@ -24,7 +24,7 @@ const bundle = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     import { LedgerLab } from './scripts/support/ledger-lab';
     import * as data from './scripts/support/ledger-fixtures';
-    import * as copies from './scripts/support/historical-copies';
+    import * as copies from './src/sync/ledger/history-samples';
     import { historyTotals } from './src/sync/ledger/historical';
     import { balances } from './src/ledger/model';
     import { proposals } from './src/sync/ledger/decisions';

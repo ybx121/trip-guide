@@ -77,7 +77,12 @@ for (const trip of ['jeju', 'japan']) for (const action of ['exchange', 'notific
   await probe(path, 403, { ...valid, 'X-Trip-Environment': 'production' });
   await probe(path, 405);
 }
-for (const path of ['/v1/trips/korea/operations', '/v1/trips/jeju/ledger', '/v1/trips/japan/backups', '/v1/trips/demo-island/ledger',
+const historyPath = '/v1/test-history/exchange';
+await probe(historyPath, 401, valid);
+await probe(historyPath, 403, { ...valid, Origin: production });
+await probe(historyPath, 403, { ...valid, 'X-Trip-Environment': 'production' });
+await probe(historyPath, 405);
+for (const path of ['/v1/test-history/upload', '/v1/trips/korea/operations', '/v1/trips/jeju/ledger', '/v1/trips/japan/backups', '/v1/trips/demo-island/ledger',
   '/v1/test-ledgers/other/exchange', '/v1/events', '/v1/heads', '/v1/sync', '/v1/backups']) await probe(path, 404);
 
 // A browser navigates to this URL without the app's custom headers. Use

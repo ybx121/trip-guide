@@ -4,6 +4,8 @@ import { localWorker } from './support/local-worker';
 import { testConfig as cfg } from '../src/auth/test-site';
 import { digest, random } from '../server/auth/github';
 import type { Grant, StartedLogin } from '../src/auth/protocol';
+import { draft, snapshot } from '../src/sync/ledger/history-plan';
+import { historyResponse } from '../src/sync/ledger/history-protocol';
 import { exercise, type Exchange, type Reply } from './support/ledger-worker-check';
 
 const api = await localWorker();
@@ -174,6 +176,43 @@ try {
 
   const first = await enroll(), second = await enroll();
   const auth = (g: Grant) => ({ Authorization: 'Bearer ' + g.access });
+  const historyURL = 'test-history/exchange';
+  const history = async (g: Grant, command?: object, expected = 200) => {
+    const response = await post(historyURL, { protocol: 1, command }, auth(g));
+    assert.equal(response.status, expected);
+    if (expected === 200) return historyResponse.parse(await response.json());
+  };
+  assert.equal((await post(historyURL, { protocol: 1 })).status, 401);
+  assert.equal((await post(historyURL, { protocol: 1, ledger: {} }, auth(first))).status, 400);
+  {
+    const base = (await history(first))!.view;
+    assert.deepEqual(base, snapshot(0, null));
+    const pc = { ...draft(base)!.command, id: crypto.randomUUID() };
+    await history(first, { ...pc, amount: 1 }, 400);
+    await history(first, { ...pc, result: '0'.repeat(64) }, 409);
+    const [saved, replay] = await Promise.all([history(first, pc), history(first, pc)]);
+    assert.deepEqual(saved, replay);
+    assert.deepEqual(saved!.view, snapshot(1, 'pc'));
+    await history(second, pc, 409);
+    await history(second, { ...pc, id: crypto.randomUUID() }, 409);
+    const pad = { ...draft((await history(second))!.view)!.command, id: crypto.randomUUID() };
+    await history(first, pad, 409);
+    await history(second, { ...pad, member: 'original' }, 400);
+    const mergedHistory = (await history(second, pad))!;
+    assert.deepEqual(mergedHistory.view, snapshot(2, 'pad'));
+    assert.equal(mergedHistory.view.fen, 89864);
+    const duplicate = { ...draft(mergedHistory.view)!.command, id: crypto.randomUUID() };
+    assert.equal((await history(second, duplicate))!.receipt?.outcome, 'unchanged');
+    await history(second, { ...duplicate, id: pad.id }, 409);
+    await api.restart({ TEST_HISTORY_ENABLED: 'false' });
+    await history(first, undefined, 404);
+    await api.restart();
+    const again = (await history(first, pc))!;
+    assert.deepEqual(again.view, snapshot(2, 'pc'));
+    assert.deepEqual(again.receipt, saved!.receipt);
+    assert.equal(await (await api.database()).prepare('SELECT count(*) AS n FROM test_history_imports').first('n'), 3);
+    console.log('合成历史账本双设备、成员确认、并发重试、重复导入、独立关闭与重启通过。');
+  }
   const ledgerURL = (trip: string) => 'test-ledgers/' + trip + '/exchange';
   const ledger = (g: Grant): Exchange => async (trip, command, expected = 200) => {
     const response = await post(ledgerURL(trip), { protocol: 1, trip, command }, auth(g));
@@ -307,6 +346,7 @@ try {
   await api.restart();
   assert.deepEqual(await apply(first), merged);
   assert.equal((await post('devices/' + second.deviceId + '/revoke', {}, auth(first))).status, 200);
+  await history(second, undefined, 401);
   assert.equal((await request(second, change('camera', 0, true))).status, 401);
   assert.equal((await tripRequest('jeju', shared, second)).status, 401);
   await ledger(second)('jeju', undefined, 401);

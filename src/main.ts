@@ -153,6 +153,7 @@ async function startIdentity() {
   if (testLogin) {
     (await import('./sync/client')).resumeChecklist();
     (await import('./sync/ledger/client')).resumeLedgers();
+    (await import('./sync/ledger/history-client')).resumeHistory();
   }
 }
 if (identityBuild) void startIdentity();

@@ -1,11 +1,22 @@
-// Fixed local fixtures. Neither device is a connection to a real installation.
-import { emptyLedger, me } from '../../src/ledger/model';
-import { startBook } from '../../src/sync/ledger/replay';
-import type { HistoryBatch } from '../../src/sync/ledger/historical';
-import { expense, ledger, scope, trip } from './ledger-fixtures';
+// Fixed fixtures shared by the test Worker and test client. No installation data.
+import { me, type Expense, type Ledger } from '../../ledger/model';
+import { startBook } from './replay';
+import type { HistoryBatch } from './historical';
+
+const scope = { owner: 'synthetic-owner', trip: 'synthetic-ledger', epoch: 'local-1' };
+const ts = '2026-12-18T00:00:00Z';
+function expense(id: string, fields: Partial<Expense>): Expense {
+  return { type: 'expense', id, ts, updatedAt: ts, currency: 'CNY', amount: 101, fx: 1,
+    payer: me, participants: ['m_b', 'm_c'], method: 'card', cat: 'food', ...fields };
+}
+
+function ledger(entries: Ledger['entries']): Ledger {
+  return { schema: 1, trip: scope.trip, settings: { split: true, fx: {} }, entries, deleted: [],
+    members: [{ id: me, name: '我', color: 'orange', me: true }] };
+}
 
 export function emptyHistory() {
-  return startBook(scope, emptyLedger(trip), ['hotel']);
+  return startBook({ ...scope }, ledger([]), ['hotel']);
 }
 
 export function historicalCopy(source: 'pad' | 'pc'): HistoryBatch {
@@ -19,8 +30,7 @@ export function historicalCopy(source: 'pad' | 'pc'): HistoryBatch {
     expense('rail', { ...shared, currency: 'JPY', amount: 1000, fx: .046, payer: b, cat: 'transport' }),
     { type: 'settlement', id: 'paid', ts: '2026-12-18T12:00:00Z', from: b, to: me, amount: 100, currency: 'CNY', fx: 1 },
   ]);
-  data.members[1].id = b;
-  data.members[2].archived = true;
+  data.members.push({ id: b, name: '乙', color: 'teal' }, { id: c, name: '丙', color: 'blue', archived: true });
   data.deleted = ['removed', 'removed-' + source];
   data.deletedMembers = ['m_removed'];
   // Current defaults deliberately differ from the rates stored on each expense.

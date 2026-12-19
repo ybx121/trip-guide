@@ -78,11 +78,11 @@ async function verify() {
     const login = await connect(async (db, service) => {
       const migrations = await db.prepare('SELECT name FROM d1_migrations ORDER BY id').all();
       assert.deepEqual(migrations.results, [{ name: '0001-test-auth.sql' }, { name: '0002-demo-checklist.sql' },
-        { name: '0003-trip-checklists.sql' }, { name: '0004-synthetic-ledgers.sql' }]);
+        { name: '0003-trip-checklists.sql' }, { name: '0004-synthetic-ledgers.sql' }, { name: '0005-test-history.sql' }]);
       const schema = await db.prepare(`SELECT name FROM sqlite_schema WHERE type = 'table'
         AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' ORDER BY name`).all<{ name: string }>();
       assert.deepEqual(schema.results.map(row => row.name), [...tables, 'demo_checklist_commits', 'test_checklist_commits',
-        'test_ledger_events', 'test_ledger_receipts', 'auth_context', 'd1_migrations'].sort());
+        'test_ledger_events', 'test_ledger_receipts', 'test_history_imports', 'auth_context', 'd1_migrations'].sort());
       for (const mismatch of [{ environment: 'production' as const }, { clientId: 'wrong' }, { owner: 1 }]) {
         await assert.rejects(d1Auth(db, { ...cfg, ...mismatch }, mock, secret, now),
           { code: 'wrong_environment', status: 503 });

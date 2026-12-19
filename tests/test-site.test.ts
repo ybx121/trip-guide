@@ -7,9 +7,34 @@ import worker from '../server/worker';
 import api from '../cloudflare/auth-test.json';
 import site from '../cloudflare/pages-test/wrangler.json';
 import routes from '../cloudflare/pages-test/_routes.json';
+import { snapshot } from '../src/sync/ledger/history-plan';
+import { historyPath } from '../src/sync/ledger/history-protocol';
 import { onRequest } from '../server/pages-test';
 
 describe('独立测试站的构建与身份边界', () => {
+  it('历史账本只转发登录测试请求，过滤额外资料且能独立关闭', async () => {
+    const headers = { Origin: testOrigin, 'X-Trip-Environment': 'test', 'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + 'a'.repeat(43) };
+    let calls = 0;
+    const run = (vars = {}, extra = {}, payload = {}) => onRequest({
+      request: new Request(testOrigin + historyPath, { method: 'POST', headers: { ...headers, ...extra }, body: '{"protocol":1}' }),
+      env: { ...site.env.production.vars, ...vars, AUTH_TEST: { async fetch() {
+        calls++;
+        return Response.json({ view: { ...snapshot(1, 'pc'), ...payload }, receipt: null },
+          { headers: { 'Cache-Control': 'no-store' } });
+      } } },
+    });
+    expect((await run({ TEST_HISTORY_ENABLED: 'false' })).status).toBe(404);
+    expect((await run({ AUTH_PROXY_ENABLED: 'false' })).status).toBe(404);
+    expect((await run({}, { Origin: 'https://ybx121.github.io' })).status).toBe(403);
+    expect((await run({}, { Authorization: '' })).status).toBe(401);
+    expect(calls).toBe(0);
+    expect((await run({ TEST_LEDGER_ENABLED: 'false' })).status).toBe(200);
+    for (const extra of [{ ledger: {} }, { backup: {} }, { synthetic: false }, { environment: 'production' }]) {
+      expect((await run({}, {}, extra)).status).toBe(502);
+    }
+  });
+
   it('合成账本仅允许同源测试会话，拒绝预览、跨旅行、附带真实数据的回包', async () => {
     const headers = { Origin: testOrigin, 'X-Trip-Environment': 'test', 'Content-Type': 'application/json',
       Authorization: 'Bearer ' + 'a'.repeat(43) };
@@ -57,7 +82,7 @@ describe('独立测试站的构建与身份边界', () => {
     expect(site).not.toHaveProperty('d1_databases');
     expect(api.name).toBe('trip-guide-sync-test');
     expect(site.env).toEqual({
-      production: { vars: { AUTH_PROXY_ENABLED: 'true', DEMO_CHECKLIST_ENABLED: 'true', TRIP_CHECKLIST_ENABLED: 'true', TEST_LEDGER_ENABLED: 'true' }, services: [{ binding: 'AUTH_TEST', service: api.name }] },
+      production: { vars: { AUTH_PROXY_ENABLED: 'true', DEMO_CHECKLIST_ENABLED: 'true', TRIP_CHECKLIST_ENABLED: 'true', TEST_LEDGER_ENABLED: 'true', TEST_HISTORY_ENABLED: 'true' }, services: [{ binding: 'AUTH_TEST', service: api.name }] },
       preview: { services: [] },
     });
     expect(routes).toEqual({ version: 1, include: [
@@ -70,6 +95,7 @@ describe('独立测试站的构建与身份边界', () => {
       '/v1/trips/japan/notifications',
       '/v1/test-ledgers/jeju/exchange', '/v1/test-ledgers/jeju/notifications',
       '/v1/test-ledgers/japan/exchange', '/v1/test-ledgers/japan/notifications',
+      '/v1/test-history/exchange',
     ], exclude: [] });
     expect(api.workers_dev).toBe(false);
     expect(api.preview_urls).toBe(false);
@@ -83,7 +109,7 @@ describe('独立测试站的构建与身份边界', () => {
       APP_ENV: 'test', APP_ORIGIN: testOrigin, APP_RETURN_URL: testConfig.appReturnUrl,
       GITHUB_CLIENT_ID: testConfig.clientId, GITHUB_REDIRECT_URI: testConfig.redirectUri,
       GITHUB_ALLOWED_USER_ID: String(testConfig.owner), AUTH_ENABLED: 'true', DEMO_CHECKLIST_ENABLED: 'true', TRIP_CHECKLIST_ENABLED: 'true',
-      TEST_LEDGER_ENABLED: 'true', TEST_WORKER_VERSION: '0.8.0-beta.9',
+      TEST_LEDGER_ENABLED: 'true', TEST_HISTORY_ENABLED: 'true', TEST_WORKER_VERSION: '0.8.0-beta.10',
     });
   });
 
