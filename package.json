@@ -18,7 +18,7 @@
     "predev": "npm run fonts",
     "check:annotations": "tsx scripts/check-annotations.ts",
     "test:browser": "tsx scripts/test-local-browser.ts",
-    "test:ledger:local": "vitest run tests/ledger-amount.test.ts tests/ledger-replay.test.ts tests/ledger-concurrency.test.ts && tsx scripts/test-ledger-browser.ts",
+    "test:ledger:local": "vitest run tests/ledger-amount.test.ts tests/ledger-replay.test.ts tests/ledger-concurrency.test.ts tests/ledger-historical.test.ts && tsx scripts/test-ledger-browser.ts && tsx scripts/test-ledger-history-d1.ts",
     "dev:auth": "npm run dev -- --mode auth-mock",
     "test:auth:browser": "tsx scripts/test-auth-browser.ts",
     "build:web-test": "npm run fonts && tsx scripts/build-web-test.ts",

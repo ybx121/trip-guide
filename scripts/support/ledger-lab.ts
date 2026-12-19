@@ -4,6 +4,7 @@ import {
 } from '../../src/sync/ledger/replay';
 import { commitDecision, decisionRequest, type Choice, type Decision } from '../../src/sync/ledger/decisions';
 import { sameValue } from '../../src/store/local-ledger';
+import { commitHistory, previewHistory, type HistoryBatch, type HistoryPreview, type HistoryReceipt } from '../../src/sync/ledger/historical';
 
 function request<T>(input: IDBRequest<T>) {
   return new Promise<T>((resolve, reject) => {
@@ -60,6 +61,22 @@ export class LedgerLab {
     return run(this.name, 'readonly', async store => ({
       book: await read<Book>(store, 'head'), receipts: await request(store.count()) - 1,
     }));
+  }
+
+  async preview(batch: HistoryBatch) {
+    return previewHistory((await this.inspect()).book, batch);
+  }
+
+  confirm(batch: HistoryBatch, preview: HistoryPreview) {
+    return run(this.name, 'readwrite', async store => {
+      const book = await read<Book>(store, 'head');
+      const key = ['history', batch.source, batch.through];
+      const prior: HistoryReceipt | undefined = await request(store.get(key));
+      const reply = commitHistory(book, batch, preview, prior);
+      if (reply.book !== book) await request(store.put(reply.book, 'head'));
+      if (!prior) await request(store.add(reply.receipt, key));
+      return reply;
+    });
   }
 
   async join(id: string) {
